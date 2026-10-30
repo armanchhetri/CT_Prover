@@ -1,0 +1,127 @@
+
+retention = fraction of entry-reachable statements the slice keeps; 1.000 = the slice is the whole program.
+obligations = number of assertions to be satisfied assert ($nondet ==> ...)
+
+┌───────────┬────────────┬───────────────────┬────────────┬─────────────┐
+│   case    │ procedures │ inlined instances │ statements │ obligations │
+├───────────┼────────────┼───────────────────┼────────────┼─────────────┤
+│ toy       │ 22         │ 8                 │ 591        │ 6           │
+├───────────┼────────────┼───────────────────┼────────────┼─────────────┤
+│ toy_heavy │ 41         │ 120               │ 8 482      │ 46          │
+├───────────┼────────────┼───────────────────┼────────────┼─────────────┤
+│ P4_3      │ 20         │ 5                 │ 4 991      │ 57          │
+├───────────┼────────────┼───────────────────┼────────────┼─────────────┤
+│ P6_27     │ 62         │ 498               │ 29 837     │ 84          │
+├───────────┼────────────┼───────────────────┼────────────┼─────────────┤
+│ P6_5      │ 63         │ 542               │ 44 731     │ 165         │
+├───────────┼────────────┼───────────────────┼────────────┼─────────────┤
+│ P6_16     │ 65         │ 548               │ 45 379     │ 149         │
+├───────────┼────────────┼───────────────────┼────────────┼─────────────┤
+│ P6_19     │ 72         │ 826               │ 51 616     │ 145         │
+└───────────┴────────────┴───────────────────┴────────────┴─────────────┘
+
+
+┌───────────┬───────────────┬────────────┬────────────┬────────────┬────────────┬────────────┐
+│   case    │      c0       │     c1     │     c2     │     c3     │     c4     │     c5     │
+├───────────┼───────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤
+│ toy       │ 1 obl / 0.452 │ 5 / 0.997  │            │            │            │            │
+├───────────┼───────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤
+│ toy_heavy │ 1 / 0.051     │ 1 / 0.070  │ 12 / 0.601 │ 21 / 0.899 │ 11 / 1.000 │            │
+├───────────┼───────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤
+│ P4_3      │ 4 / 0.639     │ 53 / 1.000 │            │            │            │            │
+├───────────┼───────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤
+│ P6_27     │ 1 / 0.014     │ 1 / 0.019  │ 3 / 0.581  │ 37 / 0.814 │ 42 / 1.000 │            │
+├───────────┼───────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤
+│ P6_5      │ 1 / 0.008     │ 1 / 0.010  │ 23 / 0.648 │ 87 / 0.910 │ 53 / 1.000 │            │
+├───────────┼───────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤
+│ P6_16     │ 1 / 0.013     │ 3 / 0.020  │ 1 / 0.023  │ 20 / 0.652 │ 76 / 0.910 │ 48 / 1.000 │
+├───────────┼───────────────┼────────────┼────────────┼────────────┼────────────┼────────────┤
+│ P6_19     │ 1 / 0.011     │ 3 / 0.017  │ 1 / 0.019  │ 20 / 0.653 │ 65 / 0.902 │ 55 / 1.000 │
+└───────────┴───────────────┴────────────┴────────────┴────────────┴────────────┴────────────┘
+
+
+
+┌───────────┬────────────┬───────────────────┬────────────┬─────────────┬──────────────┬──────────────┬───────┐
+│   case    │ procedures │ inlined instances │ statements │ obligations │ baseline (s) │ incslice (s) │ gain  │
+├───────────┼────────────┼───────────────────┼────────────┼─────────────┼──────────────┼──────────────┼───────┤
+│ toy       │ 22         │ 8                 │ 591        │ 6           │ 1.6          │ 4.3          │ 0.36× │
+├───────────┼────────────┼───────────────────┼────────────┼─────────────┼──────────────┼──────────────┼───────┤
+│ toy_heavy │ 41         │ 120               │ 8,482      │ 46          │ 197.0        │ 24.4         │ 8.09× │
+├───────────┼────────────┼───────────────────┼────────────┼─────────────┼──────────────┼──────────────┼───────┤
+│ P4_3      │ 20         │ 5                 │ 4,991      │ 57          │ 16.9         │ 19.1         │ 0.88× │
+├───────────┼────────────┼───────────────────┼────────────┼─────────────┼──────────────┼──────────────┼───────┤
+│ P6_27     │ 62         │ 498               │ 29,837     │ 84          │ 396.9        │ 118.8        │ 3.34× │
+├───────────┼────────────┼───────────────────┼────────────┼─────────────┼──────────────┼──────────────┼───────┤
+│ P6_5      │ 63         │ 542               │ 44,731     │ 164         │ running      │ 2,418.5*     │ —     │
+├───────────┼────────────┼───────────────────┼────────────┼─────────────┼──────────────┼──────────────┼───────┤
+│ P6_16     │ 65         │ 548               │ 45,379     │ 149         │ 1,402.9      │ 605.9        │ 2.32× │
+├───────────┼────────────┼───────────────────┼────────────┼─────────────┼──────────────┼──────────────┼───────┤
+│ P6_19     │ 72         │ 826               │ 51,616     │ 145         │ 1,800.1*     │ 1,634.8*     │ —     │
+└───────────┴────────────┴───────────────────┴────────────┴─────────────┴──────────────┴──────────────┴───────┘
+
+
+
+
+
+You are picking up work on CT-Prover, branch `approach/g-hybrid-slicing-stacking`.
+  Read /home/ac7240/Documents/assignments/CT_Prover/DEMAND_SUMMARIES.md first and in
+  full. It records facts already established by measurement — do not re-derive them,
+  and do not re-litigate the design decisions in sections 1–4.
+
+  YOUR TASK: implement v1 as specified in section 5 of that document.
+
+  1. A `summarize` command in script/incslice/bpltool/Program.cs that turns named
+     procedures from `procedure {:inline 1} P(...) { body }` into a contract plus a
+     separate `implementation`, emitting line-preserving edits in the same format the
+     existing `plan` command uses.
+  2. `summarize=` support in script/incslice/run.py, applied before cluster edits.
+  3. `summarize` and `slice+summarize` arms in bech/harness/run_matrix.py.
+  4. Validation per section 6.
+
+  THE THREE THINGS MOST LIKELY TO GO WRONG:
+
+  - The `modifies` set must come from Boogie's ModSetCollector (already run at
+    Model.cs:79), NOT from the text of the existing modifies lines. bam-7 emits
+    incomplete modifies clauses — it omits $nondet, $exn.dup and $shadow_ok. A
+    body-less contract with an incomplete modifies set is unsound.
+  - Keep the body as an `implementation`. Do not delete it. That is what makes any
+    `ensures` a checked proof obligation rather than an assumption, and it is the
+    entire soundness argument (section 4.1).
+  - Do NOT summarize mbedtls_mpi_grow, mbedtls_mpi_copy or mbedtls_mpi_mul_mpi in v1.
+    They write $M.0, where E->p lives; summarizing them destroys the exponent's
+    pointer. montmul is safe because it writes only $M.1. See the table in section 5.3.
+
+  CONSTRAINTS:
+
+  - Do not run P5_1 to validate anything. Its step-2 baseline does not finish (measured:
+    1219 s, empty report), so there is no reference answer. Validate on toy, P4_3,
+    toy_heavy and P6_27, whose step-2 baselines complete in 1.5–104 s.
+  - Everything is `--stage bool` (step 2). Step 3 is out of scope; P5_1 has no step-3
+    input and one must not be manufactured.
+  - Use short timeouts. Kill anything that runs long — a P5_1 Boogie process reached
+    59 GB RSS in this session.
+  - `source script/incslice/env.sh` before running anything.
+
+  ACCEPTANCE:
+
+  - Sound: zero `missing_sources` and zero `missing_lines` against the baseline on all
+    four cases. A lost alarm is an unreported leak and is an outright failure.
+  - Measured: report `extra_sources`/`extra_lines` (how much the mark set grew — step 2's
+    alarms become step 3's marks, so growth here is a real cost), wall time, and the
+    inlined-frame count before and after.
+  - Answer the first open question in section 8: does de-inlining the Montgomery chain
+    actually move the cost? Use P6_27 — 104 s baseline, 83 alarms, 45 C locations.
+    If it does not, say so plainly; that result kills the approach and is worth more
+    than a partial implementation.
+    v1 is NOT expected to fix bignum.c:1793. Havocking $M.1 destroys the exponent's taint
+  bit, so that sink will still alarm. v1 establishes the mechanism and measures whether
+  it moves cost at all. The region split (section 7.1) is what would fix 1793.
+
+  Two things to flag before you hand this off:
+
+  The plan says v1 won't fix 1793. That follows from section 2: summarizing montmul havocs $M.1, which holds the exponent's limbs, so the taint bit is lost and the sink alarms regardless. If your hand experiment did show 1793 behaving
+  correctly under a stub, then something in my section 2.2 analysis is wrong and it's worth telling the next agent what you saw — I've left it as the second open question in section 8 rather than guess.
+
+  The precision budget is the real risk, not the timing. De-inlining verifies each summarized body once instead of once per call context, so obligations inside it can start failing. Step 2's alarms are step 3's marks — a summarized step 2
+  that "completes" by alarming on everything has moved the problem into step 3, where it will look like a step-3 bug. That's why acceptance requires reporting extra_sources, not just wall time.
+

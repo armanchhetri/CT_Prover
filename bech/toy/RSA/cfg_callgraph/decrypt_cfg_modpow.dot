@@ -1,0 +1,108 @@
+digraph toy_modpow {
+  graph [
+    rankdir=TB
+    fontname="Helvetica"
+    fontsize=13
+    labelloc=t
+    label=""
+    pad=0.35
+    bgcolor=white
+    nodesep=0.32
+    ranksep=0.42
+    splines=true
+  ];
+  node [fontname="Helvetica" fontsize=10 shape=plaintext];
+  edge [fontname="Helvetica" fontsize=9 color="#1565C0" penwidth=1.3];
+
+  mp3 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#A5D6A7" ALIGN="CENTER"><B>entry %3</B>  c:13–14</TD></TR>
+        <TR><TD ALIGN="LEFT">r = 1,  state = 0,  k = 31</TD></TR>
+      </TABLE>
+    >
+  ];
+  mp4 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#CE93D8" ALIGN="CENTER"><B>%4  for header</B>  c:16</TD></TR>
+        <TR><TD ALIGN="LEFT">r    ← φ  [1, %3],  [%.2, %18]</TD></TR>
+        <TR><TD ALIGN="LEFT">state← φ  [0, %3],  [state|ei, %18]</TD></TR>
+        <TR><TD ALIGN="LEFT">k    ← φ  [31, %3], [k-1, %18]</TD></TR>
+        <TR><TD ALIGN="LEFT">k ≥ 0 ?</TD></TR>
+      </TABLE>
+    >
+  ];
+  mp6 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#FFF9C4" ALIGN="CENTER"><B>%6  body / if</B>  c:17–20</TD></TR>
+        <TR><TD ALIGN="LEFT">ei = (e &gt;&gt; k) &amp; 1</TD></TR>
+        <TR><TD ALIGN="LEFT">state |= ei</TD></TR>
+        <TR><TD ALIGN="LEFT">if (state == 0) continue</TD></TR>
+      </TABLE>
+    >
+  ];
+  mp11 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#FFFFFF" ALIGN="CENTER"><B>%11  continue</B>  c:21</TD></TR>
+        <TR><TD ALIGN="LEFT">skip square / multiply</TD></TR>
+      </TABLE>
+    >
+  ];
+  mp12 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#FFE082" ALIGN="CENTER"><B>%12  square + if</B>  c:22–24</TD></TR>
+        <TR><TD ALIGN="LEFT">r = toy_mulmod(r, r, n)</TD></TR>
+        <TR><TD ALIGN="LEFT">ei != 0 ?</TD></TR>
+      </TABLE>
+    >
+  ];
+  mp15 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#FFE082" ALIGN="CENTER"><B>%15  multiply</B>  c:25</TD></TR>
+        <TR><TD ALIGN="LEFT">r = toy_mulmod(r, base, n)</TD></TR>
+      </TABLE>
+    >
+  ];
+  mp17 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#FFFFFF" ALIGN="CENTER"><B>%17</B></TD></TR>
+        <TR><TD ALIGN="LEFT">r ← φ  [mul, %15],  [squared, %12]</TD></TR>
+      </TABLE>
+    >
+  ];
+  mp18 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#FFFFFF" ALIGN="CENTER"><B>%18  latch</B>  c:16 k--</TD></TR>
+        <TR><TD ALIGN="LEFT">r ← φ  [old r, %11],  [%17, %17]</TD></TR>
+        <TR><TD ALIGN="LEFT">k--</TD></TR>
+      </TABLE>
+    >
+  ];
+  mp20 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#EF9A9A" ALIGN="CENTER"><B>%20  ret</B>  c:27</TD></TR>
+        <TR><TD ALIGN="LEFT">ret r     // phi value %.02 from header</TD></TR>
+      </TABLE>
+    >
+  ];
+
+  mp3 -> mp4;
+  mp4 -> mp6  [label="T  k≥0"];
+  mp4 -> mp20 [label="F  done"];
+  mp6 -> mp11 [label="T  state==0"];
+  mp6 -> mp12 [label="F"];
+  mp11 -> mp18;
+  mp12 -> mp15 [label="T  ei≠0"];
+  mp12 -> mp17 [label="F"];
+  mp15 -> mp17;
+  mp17 -> mp18;
+  mp18 -> mp4 [label="back-edge" color="#6A1B9A" penwidth=1.8];
+}

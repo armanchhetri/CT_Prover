@@ -1,0 +1,69 @@
+digraph Wrappers {
+  graph [
+    rankdir=LR
+    fontname="Helvetica"
+    fontsize=12
+    labelloc=t
+    label=""
+    pad=0.4
+    bgcolor=white
+    nodesep=1.2
+    ranksep=1.2
+    splines=true
+    newrank=true
+  ];
+  node [fontname="Helvetica" fontsize=10 shape=plaintext];
+  edge [fontname="Helvetica" fontsize=9 color="#1565C0"];
+
+  subgraph cluster_dw {
+    label="decrypt_wrapper  ·  decrypt.c:3"
+    fontname="Helvetica"
+    fontsize=12
+    style="rounded"
+    color="#2E7D32"
+    bgcolor="#E8F5E9"
+    margin=14
+
+    dw [
+      label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5">
+          <TR><TD BGCOLOR="#A5D6A7" ALIGN="CENTER"><B>entry = exit</B></TD></TR>
+          <TR><TD ALIGN="LEFT">args: unsigned char *x, const toy_key *sk</TD></TR>
+          <TR><TD ALIGN="LEFT" BGCOLOR="#FFE082">public_in(__SMACK_value(x))</TD></TR>
+          <TR><TD ALIGN="LEFT" BGCOLOR="#FFE082">public_in(__SMACK_values(x, 2))</TD></TR>
+          <TR><TD ALIGN="LEFT" BGCOLOR="#FFE082">public_in(__SMACK_value(sk))</TD></TR>
+          <TR><TD ALIGN="LEFT" BGCOLOR="#FFE082">public_in(__SMACK_value(sk-&gt;plen))   GEP field 0</TD></TR>
+          <TR><TD ALIGN="LEFT" BGCOLOR="#FFE082">public_in(__SMACK_value(sk-&gt;n))      GEP field 2</TD></TR>
+          <TR><TD ALIGN="LEFT" BGCOLOR="#FFE082">toy_rsa_private(x, sk)</TD></TR>
+          <TR><TD ALIGN="LEFT">ret void     // sk-&gt;p and sk-&gt;d stay secret</TD></TR>
+        </TABLE>
+      >
+    ];
+  }
+
+  subgraph cluster_dwt {
+    label="decrypt_wrapper_t  ·  decrypt.c:18"
+    fontname="Helvetica"
+    fontsize=12
+    style="rounded"
+    color="#2E7D32"
+    bgcolor="#E8F5E9"
+    margin=14
+
+    dwt [
+      label=<
+        <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5">
+          <TR><TD BGCOLOR="#A5D6A7" ALIGN="CENTER"><B>entry = exit</B></TD></TR>
+          <TR><TD ALIGN="LEFT">k = alloca %struct.toy_key</TD></TR>
+          <TR><TD ALIGN="LEFT" BGCOLOR="#FFE082">x = getx()</TD></TR>
+          <TR><TD ALIGN="LEFT" BGCOLOR="#FFE082">getkey(sret k)   // C: toy_key k = getkey()</TD></TR>
+          <TR><TD ALIGN="LEFT">sk = &amp;k     // no extra alloca; pointer is the alloca</TD></TR>
+          <TR><TD ALIGN="LEFT" BGCOLOR="#FFE082">toy_rsa_private(x, sk)</TD></TR>
+          <TR><TD ALIGN="LEFT">ret void</TD></TR>
+        </TABLE>
+      >
+    ];
+  }
+
+  dw -> dwt [style=invis];
+}

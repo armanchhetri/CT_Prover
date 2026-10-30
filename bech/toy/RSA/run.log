@@ -1,0 +1,48 @@
+buildbech: skipped (CT_SKIP_BUILDBECH=1); using existing *.ll
+cp decrypt.ll one_and_two_and_three
+
+cp decrypt.json one_and_two_and_three
+
+/home/ac7240/Documents/assignments/CT_Prover/Extern_PTA/SVF-example/bin/svf-ex decrypt.ll
+
+/home/ac7240/Documents/assignments/CT_Prover/phasar/build/tools/phasar-llvm/phasar-llvm -m decrypt-k.ll -D ifds-taint --entry-points decrypt_wrapper_t --analysis-config decrypt.json
+
+smack -t --warn silent --verifier=boogie --entry-points decrypt_wrapper --unroll  1 --loop-limit 1 -bpl decrypt.bpl decrypt-t.ll
+
+ruby -I /home/ac7240/Documents/assignments/CT_Prover/bam/bam-7/lib /home/ac7240/Documents/assignments/CT_Prover/bam/bam-7/bin/bam --shadowing decrypt.bpl -o decrypt-bool-0.bpl
+
+ruby -I /home/ac7240/Documents/assignments/CT_Prover/bam/bam-5/lib /home/ac7240/Documents/assignments/CT_Prover/bam/bam-5/bin/bam --shadowing decrypt.bpl -o decrypt-tmp.bpl
+
+boogie /doModSetAnalysis /errorLimit 0 /timeLimit 3600 decrypt-bool-0.bpl
+
+0.7851531505584717
+
+
+SecondAnalysis.py decrypt-bool-0.txt decrypt-bool-0.bpl decrypt-bool-1.bpl
+
+boogie /doModSetAnalysis /errorLimit 0 /timeLimit 3600 decrypt-bool-1.bpl
+
+0.679363489151001
+
+
+geterror_pos_of_boogie_report.py decrypt-bool1.txt
+
+totaltime
+ruby -I /home/ac7240/Documents/assignments/CT_Prover/bam/bam-991/lib /home/ac7240/Documents/assignments/CT_Prover/bam/bam-991/bin/bam --process_mark decrypt-tmp-2.bpl -o decrypt-shadow-0.bpl
+
+boogie /doModSetAnalysis /errorLimit 0 /timeLimit 3600 decrypt-shadow-0.bpl
+
+0.7604925632476807
+
+
+SecondAnalysis.py decrypt-shadow-0.txt decrypt-shadow-0.bpl decrypt-shadow-1.bpl
+
+boogie /doModSetAnalysis /errorLimit 0 /timeLimit 3600 decrypt-shadow-1.bpl
+
+0.7769303321838379
+
+
+geterror_pos_of_boogie_report.py decrypt-shadow1.txt
+
+totaltime
+[1.514378309249878, 1.591742753982544]

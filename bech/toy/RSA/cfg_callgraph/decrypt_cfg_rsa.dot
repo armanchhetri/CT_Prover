@@ -1,0 +1,167 @@
+digraph toy_rsa_private {
+  graph [
+    rankdir=TB
+    fontname="Helvetica"
+    fontsize=13
+    labelloc=t
+    label=""
+    pad=0.35
+    bgcolor=white
+    nodesep=0.28
+    ranksep=0.38
+    splines=true
+  ];
+  node [fontname="Helvetica" fontsize=10 shape=plaintext];
+  edge [fontname="Helvetica" fontsize=9 color="#1565C0" penwidth=1.3];
+
+  rp2 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#A5D6A7" ALIGN="CENTER"><B>entry %2</B>  assert  c:12</TD></TR>
+        <TR><TD ALIGN="LEFT">icmp ne  x, null</TD></TR>
+      </TABLE>
+    >
+  ];
+  rp4 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#FFFFFF" ALIGN="CENTER"><B>%4</B></TD></TR>
+        <TR><TD ALIGN="LEFT">icmp ne  sk, null</TD></TR>
+      </TABLE>
+    >
+  ];
+  rp6 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#FFFFFF" ALIGN="CENTER"><B>%6</B></TD></TR>
+        <TR><TD ALIGN="LEFT">assert holds → continue</TD></TR>
+      </TABLE>
+    >
+  ];
+  rp7 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#EF9A9A" ALIGN="CENTER"><B>%7  fail</B></TD></TR>
+        <TR><TD ALIGN="LEFT" BGCOLOR="#FFE082">call __assert_fail</TD></TR>
+        <TR><TD ALIGN="LEFT">unreachable</TD></TR>
+      </TABLE>
+    >
+  ];
+  rp8 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#FFF9C4" ALIGN="CENTER"><B>%8  if</B>  c:15</TD></TR>
+        <TR><TD ALIGN="LEFT">x[0] == 0 ?</TD></TR>
+      </TABLE>
+    >
+  ];
+  rp13 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#FFFFFF" ALIGN="CENTER"><B>%13</B></TD></TR>
+        <TR><TD ALIGN="LEFT">goto ret 0</TD></TR>
+      </TABLE>
+    >
+  ];
+  rp14 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#FFF9C4" ALIGN="CENTER"><B>%14  if</B>  c:19–20</TD></TR>
+        <TR><TD ALIGN="LEFT">plen = sk-&gt;plen     GEP 0, load i64</TD></TR>
+        <TR><TD ALIGN="LEFT">plen &gt; 4 ?</TD></TR>
+      </TABLE>
+    >
+  ];
+  rp18 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#FFFFFF" ALIGN="CENTER"><B>%18</B></TD></TR>
+        <TR><TD ALIGN="LEFT">goto ret 0</TD></TR>
+      </TABLE>
+    >
+  ];
+  rp19 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#FFFFFF" ALIGN="CENTER"><B>%19</B>  c:24</TD></TR>
+        <TR><TD ALIGN="LEFT">p = &amp;sk-&gt;p[0]     GEP 1, array decay</TD></TR>
+      </TABLE>
+    >
+  ];
+  rp22 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#90CAF9" ALIGN="CENTER"><B>%22  while header</B>  c:25</TD></TR>
+        <TR><TD ALIGN="LEFT">p, plen ← φ  from %19 / %30</TD></TR>
+        <TR><TD ALIGN="LEFT">plen &gt; 0 ?     // first half of &amp;&amp;</TD></TR>
+      </TABLE>
+    >
+  ];
+  rp24 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#FFFFFF" ALIGN="CENTER"><B>%24</B></TD></TR>
+        <TR><TD ALIGN="LEFT">*p == 0 ?      // second half of &amp;&amp;</TD></TR>
+      </TABLE>
+    >
+  ];
+  rp28 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#FFFFFF" ALIGN="CENTER"><B>%28</B></TD></TR>
+        <TR><TD ALIGN="LEFT">cond ← φ i1  [false, %22], [*p==0, %24]</TD></TR>
+      </TABLE>
+    >
+  ];
+  rp30 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#FFFFFF" ALIGN="CENTER"><B>%30  while body</B>  c:26–27</TD></TR>
+        <TR><TD ALIGN="LEFT">p++</TD></TR>
+        <TR><TD ALIGN="LEFT">plen--</TD></TR>
+      </TABLE>
+    >
+  ];
+  rp33 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#FFE082" ALIGN="CENTER"><B>%33  fall-through</B>  c:31–37</TD></TR>
+        <TR><TD ALIGN="LEFT">d = sk-&gt;d            GEP 3</TD></TR>
+        <TR><TD ALIGN="LEFT">c = (x[0]&lt;&lt;8) | x[1]</TD></TR>
+        <TR><TD ALIGN="LEFT">m = toy_modpow(c, d, sk-&gt;n)</TD></TR>
+        <TR><TD ALIGN="LEFT">blind = d - d</TD></TR>
+        <TR><TD ALIGN="LEFT">goto ret  (m + x[blind])</TD></TR>
+      </TABLE>
+    >
+  ];
+  rp53 [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="4">
+        <TR><TD BGCOLOR="#EF9A9A" ALIGN="CENTER"><B>%53  ret</B>  c:38</TD></TR>
+        <TR><TD ALIGN="LEFT">retval ← φ i32</TD></TR>
+        <TR><TD ALIGN="LEFT">[0, %13]  [0, %18]  [m+x[blind], %33]</TD></TR>
+        <TR><TD ALIGN="LEFT">ret i32</TD></TR>
+      </TABLE>
+    >
+  ];
+
+  rp2 -> rp4  [label="T  x≠null"];
+  rp2 -> rp7  [label="F"];
+  rp4 -> rp6  [label="T  sk≠null"];
+  rp4 -> rp7  [label="F"];
+  rp6 -> rp8;
+  rp8 -> rp13 [label="T  x[0]==0"];
+  rp8 -> rp14 [label="F"];
+  rp13 -> rp53;
+  rp14 -> rp18 [label="T  plen>4"];
+  rp14 -> rp19 [label="F"];
+  rp18 -> rp53;
+  rp19 -> rp22;
+  rp22 -> rp24 [label="T  plen>0"];
+  rp22 -> rp28 [label="F"];
+  rp24 -> rp28;
+  rp28 -> rp30 [label="T"];
+  rp28 -> rp33 [label="F  exit while"];
+  rp30 -> rp22 [label="back-edge" color="#6A1B9A" penwidth=1.8];
+  rp33 -> rp53;
+}

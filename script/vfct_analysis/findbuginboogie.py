@@ -17,6 +17,19 @@ CT_ROOT = os.environ.get(
 )
 # arg1 前缀名 arg2 bool or shadow
 
+# Selective inlining (script/selective_inline): before the first Boogie run of
+# each stage, the product is rewritten so that only the procedures the
+# obligations depend on stay {:inline 1}; the others become verified contracts.
+# CT_SELECTIVE_INLINE=0 gives the stock pipeline; CT_SI_OPTS passes options to
+# apply.py (for example "--no-local-demand").
+SI = os.environ.get("CT_SELECTIVE_INLINE", "1") == "1"
+SI_DIR = os.path.join(CT_ROOT, "script", "selective_inline")
+SI_OPTS = os.environ.get("CT_SI_OPTS", "")
+SI_MAX_PROMOTE = 6
+if SI:
+	sys.path.insert(0, SI_DIR)
+	import rounds as si_rounds
+
 errorline = set()
 ress = []
 res = []
@@ -73,13 +86,64 @@ def readerrorline():
 		errorline = errorline | my_set
 
 
+def si_apply(suffix, promoted):
+	"""Rewrite <arg1>-<suffix>-0.bpl by selective inlining (apply.py). The input
+	is kept as <arg1>-<suffix>-0-full.bpl; a redo after a promotion starts from
+	that copy with the promoted procedures inlined."""
+	boogiefile = arg1 + "-" + suffix + "-0.bpl"
+	full = arg1 + "-" + suffix + "-0-full.bpl"
+	if promoted:
+		runcommand("cp " + full + " " + boogiefile)
+	cmd = sys.executable + " " + os.path.join(SI_DIR, "apply.py") + " " + boogiefile
+	cmd += " --report " + arg1 + "-" + suffix + "-si.json"
+	if not promoted:
+		cmd += " --save " + full
+	else:
+		cmd += " --inline " + ",".join(promoted)
+	if SI_OPTS:
+		cmd += " " + SI_OPTS
+	log = arg1 + "-" + suffix + "-si.log"
+	time = runcommand(cmd, log)
+	with open("one_and_two_and_three/" + log) as f:
+		print(f.read())
+	return time
+
+
+def si_promoted(suffix):
+	name = "one_and_two_and_three/" + arg1 + "-" + suffix + "-si-promote.txt"
+	if not os.path.exists(name):
+		return set()
+	with open(name) as f:
+		return set(l.strip() for l in f if l.strip())
+
+
 def runtillnoerrloopinv(suffix, vertime):
 	global res
 	totaltime = 0
 	global errorline
+	promoted = []
+	while True:
+		item, txtfile, t = rounds_of(suffix, vertime, promoted)
+		totaltime = totaltime + t
+		new = sorted(si_promoted(suffix) - set(promoted)) if SI else []
+		if not new or len(promoted) >= SI_MAX_PROMOTE:
+			break
+		# a public-return postcondition failed: redo the stage with it inlined
+		promoted = promoted + new
+		print("selective-inline: redo " + suffix + " with " + ", ".join(new) + " inlined")
+	finish_rounds(suffix, item, txtfile, totaltime)
+	return errorline_count()
+
+
+def rounds_of(suffix, vertime, promoted):
+	"""The invariant loop of one stage; returns (rounds - 1, last report, time)."""
+	global errorline
+	totaltime = 0
 	errorline = set()
 	txtfile = arg1 + "-"+ suffix + "-0"+ ".txt"
 	boogiefile = arg1  + "-"+ suffix +"-0" + ".bpl"
+	if SI:
+		totaltime = totaltime + si_apply(suffix, promoted)
 	# boogiefile2 = arg1 + "-" + suffix + "-2.bpl"
 	time = runcommand("boogie /doModSetAnalysis /errorLimit 0 /timeLimit 3600 " + boogiefile, txtfile)
 	totaltime = totaltime + time
@@ -98,10 +162,15 @@ def runtillnoerrloopinv(suffix, vertime):
 
 
 	item = 0
-	while Still_has_false_loop_inv(txtfile):
+	cur = boogiefile
+	while Still_has_false_loop_inv(txtfile) or (SI and si_rounds.pending("one_and_two_and_three/" + txtfile, "one_and_two_and_three/" + cur)):
 		boogiefile = arg1 + "-" + suffix +"-" + str(item)  +".bpl"
 		boogiefile2 = arg1 + "-" + suffix +"-"+ str(item + 1) +".bpl"
-		time = runcommand("SecondAnalysis.py " + txtfile +" "+ boogiefile+" " + boogiefile2)
+		if SI:
+			time = runcommand(sys.executable + " " + os.path.join(SI_DIR, "rounds.py") + " " + txtfile + " " + boogiefile + " " + boogiefile2 + " " + arg1 + "-" + suffix + "-si-promote.txt")
+		else:
+			time = runcommand("SecondAnalysis.py " + txtfile +" "+ boogiefile+" " + boogiefile2)
+		cur = boogiefile2
 		totaltime = totaltime + time
 		readerrorline()
 		txtfile = arg1 + "-" + suffix  + str(item + 1) + ".txt"
@@ -114,7 +183,18 @@ def runtillnoerrloopinv(suffix, vertime):
 		vertime.append(time)
 		totaltime = totaltime + time
 		item = item + 1
-	
+	return item, txtfile, totaltime
+
+
+def errorline_count():
+	with open("one_and_two_and_three/errorline.txt","r") as file:
+		set_str = file.read()
+		return 0 if set_str == "" else len(set(map(int, set_str.split(','))))
+
+
+def finish_rounds(suffix, item, txtfile, totaltime):
+	global res
+	global errorline
 	# 在上面的循环中已经做完了最后一次分析
 	time = runcommand("geterror_pos_of_boogie_report.py " + txtfile)
 	totaltime = totaltime + time
@@ -133,7 +213,6 @@ def runtillnoerrloopinv(suffix, vertime):
 		res.append(item + 1)
 	print("totaltime")
 	vetime.append(totaltime)
-	return errshadow
 
 def trans_bool_to_shadow():
 	global res

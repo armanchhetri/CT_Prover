@@ -1,0 +1,99 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper,landscape,margin=0.55in]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\texttt{bech/toy/RSA} \textperiodcentered\ CFG + call graph of \texttt{decrypt.ll}}
+\fancyhead[R]{\small CT\_Prover}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.4em}
+
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries Control-flow and call graph}\\[0.25em]
+  {\large\texttt{decrypt.ll} (llvm-link of \texttt{decrypt.c}, \texttt{toy\_priv.c}, \texttt{toy\_modpow.c})}
+\end{center}
+
+\vspace{0.2em}
+{\small
+\textbf{Green}~entry \quad
+\textbf{Red}~return/unreachable \quad
+\textbf{Blue}~loop header \quad
+\textbf{Yellow}~branch \quad
+\textbf{Gold}~call site \quad
+\textbf{Purple}~back-edge \quad
+dashed orange~=~call \quad
+dotted gray~=~return \quad
+\texttt{llvm.dbg.*} omitted
+}
+
+\vspace{0.4em}
+\begin{center}
+\includegraphics[width=0.98\textwidth,height=0.78\textheight,keepaspectratio]{decrypt_callgraph.pdf}
+\end{center}
+
+\newpage
+\begin{center}
+  {\large\bfseries Interprocedural CFG --- crypto path}\\[0.2em]
+  {\small Wrappers call \texttt{toy\_rsa\_private} $\rightarrow$ \texttt{toy\_modpow} $\rightarrow$ \texttt{toy\_mulmod} (twice).
+  Full per-function CFGs on the following pages.}
+\end{center}
+\vspace{0.3em}
+\begin{center}
+\includegraphics[width=0.98\textwidth,height=0.82\textheight,keepaspectratio]{decrypt_icfg.pdf}
+\end{center}
+
+\newpage
+\begin{center}
+  {\large\bfseries CFG --- harness wrappers}\\[0.2em]
+  {\small Each wrapper is one basic block. Gold rows are call sites.}
+\end{center}
+\vspace{0.4em}
+\begin{center}
+\includegraphics[width=0.98\textwidth,height=0.82\textheight,keepaspectratio]{decrypt_cfg_wrappers.pdf}
+\end{center}
+
+\newpage
+\begin{center}
+  {\large\bfseries CFG --- \texttt{toy\_rsa\_private} \quad(\texttt{toy\_priv.c})}\\[0.2em]
+  {\small IR block ids match \texttt{decrypt.ll}.
+  $\phi$ at \%22/\%28 = while; $\phi$ at \%53 = merged returns.
+  Call to \texttt{toy\_modpow} is in \%33.}
+\end{center}
+\vspace{0.2em}
+\begin{center}
+\includegraphics[width=0.98\textwidth,height=0.80\textheight,keepaspectratio]{decrypt_cfg_rsa.pdf}
+\end{center}
+
+\newpage
+\begin{center}
+  {\large\bfseries CFG --- \texttt{toy\_modpow} \quad(\texttt{toy\_modpow.c})}\\[0.2em]
+  {\small \texttt{for (k=31; k>=0; k--)}.
+  $\phi$ at \%4 carries \texttt{r}, \texttt{state}, \texttt{k}.
+  Two call sites of \texttt{toy\_mulmod}: square (\%12) and optional multiply (\%15).}
+\end{center}
+\vspace{0.2em}
+\begin{center}
+\includegraphics[width=0.98\textwidth,height=0.80\textheight,keepaspectratio]{decrypt_cfg_modpow.pdf}
+\end{center}
+
+\newpage
+\begin{center}
+  {\large\bfseries CFG --- \texttt{toy\_mulmod} \quad(\texttt{toy\_modpow.c})}\\[0.2em]
+  {\small Straight-line leaf: no branches, no $\phi$, no calls.}
+\end{center}
+\vspace{0.6em}
+\begin{center}
+\includegraphics[width=0.55\textwidth,keepaspectratio]{decrypt_cfg_mulmod.pdf}
+\end{center}
+
+\end{document}

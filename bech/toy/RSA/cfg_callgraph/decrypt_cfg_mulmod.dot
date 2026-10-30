@@ -1,0 +1,26 @@
+digraph toy_mulmod {
+  graph [
+    rankdir=TB
+    fontname="Helvetica"
+    fontsize=13
+    labelloc=t
+    label=""
+    pad=0.4
+    bgcolor=white
+  ];
+  node [fontname="Helvetica" fontsize=11 shape=plaintext];
+
+  tm [
+    label=<
+      <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6">
+        <TR><TD BGCOLOR="#A5D6A7" ALIGN="CENTER"><B>entry = exit</B>  c:6</TD></TR>
+        <TR><TD ALIGN="LEFT">args: i32 a, b, n</TD></TR>
+        <TR><TD ALIGN="LEFT">zext a, b, n  →  i64</TD></TR>
+        <TR><TD ALIGN="LEFT">mul  then  urem n</TD></TR>
+        <TR><TD ALIGN="LEFT">trunc to i32</TD></TR>
+        <TR><TD ALIGN="LEFT">ret    // (uint32_t)(((uint64_t)a * b) % n)</TD></TR>
+        <TR><TD ALIGN="LEFT" BGCOLOR="#FFF3E0">no calls  ·  no phi  ·  no branches</TD></TR>
+      </TABLE>
+    >
+  ];
+}
