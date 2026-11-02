@@ -14,12 +14,18 @@ bam-5 -> decrypt-tmp.bpl
            errorline -> process_mark -> decrypt-shadow-0.bpl --apply.py--> (rewritten) -> Boogie round loop (rounds.py)
 ```
 
-It is on by default on this branch. Settings:
+It is switched on by a flag:
 
-| variable | effect |
-|---|---|
-| `CT_SELECTIVE_INLINE=0` | stock pipeline (same commands and files as before) |
-| `CT_SI_OPTS="..."` | extra options for `apply.py`, for example `--context-budget 100` or `--no-local-demand` |
+```bash
+python3 $CT_ROOT/script/vfct_analysis/vfct_find_bug.py --selinline            # with selective inlining
+python3 $CT_ROOT/script/vfct_analysis/vfct_find_bug.py                        # stock pipeline
+CT_SI_OPTS="--context-budget 100" python3 .../vfct_find_bug.py --selinline    # with options for apply.py
+```
+
+Without `--selinline` the commands and files are the stock ones. A config
+file can still be given as the first argument that is not a flag.
+`CT_SI_OPTS` passes extra options to `apply.py`, for example
+`--context-budget 100` or `--no-local-demand`.
 
 ## Files
 
@@ -44,8 +50,9 @@ Every other procedure loses `{:inline 1}` and gets:
 - `ensures {:si} ...`: a frame per memory region whose written buffers have a
   known extent, and the same frame as `assert {:frame_inv}` at each loop head
   (against snapshot locals `sel.*` taken at entry);
-- `ensures {:si_ret} ...`: with `--ret-policy ensures` (the default), a public
-  return value when only its result is needed.
+- `ensures {:si_ret} ...`: only with `--ret-policy ensures`, a public return
+  value when only its result is needed. By default (`--ret-policy inline`) a
+  procedure whose result is needed is inlined instead.
 
 Its body stays as an `implementation`, so its own obligations are still
 checked, once, under its preconditions.
@@ -90,13 +97,20 @@ inlines the call paths to the procedures with the most obligations while the
 frame estimate stays within N frames, and with N = 100 the toy matches the
 stock run.
 
-## Checks (2026-10-30)
+`tests/memfact.bpl` shows it in 39 lines, and `tests/run.sh` checks it
+(stock 0 errors, selective 1, selective with `--context-budget 100` 0).
 
-The whole pipeline (`vfct_find_bug.py`), with the default options unless noted:
+## Checks (2026-10-30; default changed to `--ret-policy inline` on 11-02)
+
+On the toy and on P6_27 no contract procedure has a needed result, so the two
+policies make the same decision (the `-si.json` files are identical); the
+rows below hold for both.
+
+The whole pipeline (`vfct_find_bug.py`, with `--selinline` for the selective rows), with the default options unless noted:
 
 | case | mode | step 2 | step 3 | wall | peak memory | alarm locations (file:line:col), step 2 / step 3 |
 |---|---|---|---|---|---|---|
-| toy | stock (`CT_SELECTIVE_INLINE=0`) | 2 rounds | 2 rounds | 15 s | | 5 / 4; files identical to the stock run |
+| toy | stock (no flag) | 2 rounds | 2 rounds | 15 s | | 5 / 4; files identical to the stock run |
 | toy | selective | 3 rounds, 3 contracts | 3 rounds | 15 s | | 7 / 6 (2 extra: the precision limit above) |
 | toy | selective, `--context-budget 100` | 2 rounds, 1 contract | 2 rounds | 15 s | | 5 / 4, the stock sets |
 | P6_27 BearSSL RSA i32 | stock | 4 rounds, 127 s | 3 rounds, 401 s | 8 min 49 s | 1.0 GB | 59 / 59 |

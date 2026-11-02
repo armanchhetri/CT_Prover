@@ -72,8 +72,11 @@ def readconfig():
     global timelimit, errorlimit, UNROLL, LOOPLIMIT
     # if not (os.path.exists(conf)):
     #     print("NO")
-    if len(sys.argv) > 1:
-        conf = sys.argv[1]
+    # the first argument that is not a flag (flags such as --selinline are
+    # read by findbuginboogie.py)
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if args:
+        conf = args[0]
     else:
         conf = "../config.json"
 

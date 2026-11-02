@@ -20,9 +20,10 @@ CT_ROOT = os.environ.get(
 # Selective inlining (script/selective_inline): before the first Boogie run of
 # each stage, the product is rewritten so that only the procedures the
 # obligations depend on stay {:inline 1}; the others become verified contracts.
-# CT_SELECTIVE_INLINE=0 gives the stock pipeline; CT_SI_OPTS passes options to
-# apply.py (for example "--no-local-demand").
-SI = os.environ.get("CT_SELECTIVE_INLINE", "1") == "1"
+# Switched on by the flag --selinline on the vfct_find_bug.py command line
+# (this module runs in that process); without it the pipeline is the stock one.
+# CT_SI_OPTS passes options to apply.py (for example "--context-budget 100").
+SI = "--selinline" in sys.argv[1:]
 SI_DIR = os.path.join(CT_ROOT, "script", "selective_inline")
 SI_OPTS = os.environ.get("CT_SI_OPTS", "")
 SI_MAX_PROMOTE = 6

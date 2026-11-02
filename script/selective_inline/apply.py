@@ -16,8 +16,9 @@ result is needed) or treats it as a contract.  A contract procedure loses
     inlined callees, against snapshot locals taken at entry;
   * restated preconditions for the parameters its obligations need public
     (`requires ($pK.dup == 0)` in step 2, `requires ($pK == $pK.shadow)` in step 3);
-  * with --ret-policy ensures (the default), a public-return postcondition when
-    only its result is needed (`ensures ($r.dup == 0)` / `($r == $r.shadow)`).
+  * with --ret-policy ensures, a public-return postcondition when only its
+    result is needed (`ensures ($r.dup == 0)` / `($r == $r.shadow)`); by
+    default (--ret-policy inline) such a procedure is inlined instead.
 
 Its body stays as an `implementation`, so every obligation inside it is still
 checked, once, under its preconditions.  The added clauses are marked
@@ -99,7 +100,7 @@ def spec_lines(lines, sig_last, name):
 
 
 def decide(prod, a):
-    fps = demand.Footprints(prod)
+    fps = demand.Footprints(prod) ## a memory cell a procedure may write
 
     def analysis(seed):
         return demand.Analysis(prod, fps, seed=seed, ret_policy=a.ret_policy, force_inline=a.inline,
@@ -240,9 +241,10 @@ def main():
     ap.add_argument("bpl")
     ap.add_argument("--save", help="keep a copy of the input here")
     ap.add_argument("--report", help="write the decision here (json)")
-    ap.add_argument("--ret-policy", default="ensures", choices=("inline", "ensures"),
-                    help="a callee whose result is needed: inline it, or give it a public-return "
-                         "postcondition (promoted to inline by the pipeline if that fails)")
+    ap.add_argument("--ret-policy", default="inline", choices=("inline", "ensures"),
+                    help="a callee whose result is needed: inline it (default), or keep it a contract "
+                         "with a public-return postcondition (promoted to inline by the pipeline if "
+                         "that fails)")
     ap.add_argument("--no-local-demand", action="store_true",
                     help="obligations inside contract procedures do not pull their callees inline")
     ap.add_argument("--no-requires", action="store_true", help="no restated preconditions")
