@@ -1,9 +1,13 @@
+// expect: stock 0, no-cell-requires 1, default 0
 // Precision lost by de-inlining: a fact about memory known at the entry.
 // Shape of the toy's bool product (bam-7): the entry's public_in makes the
 // field sk->plen public, and toy_rsa_private branches on it (toy_priv.c:20).
 // Stock (priv inlined): the obligation holds.  Selective inlining: priv has
 // no relevant call, so it becomes a contract checked on its own, where the
-// fact about $M.0.dup is unknown (a restated requires covers parameters only).
+// fact about $M.0.dup is unknown.
+// Fix (implemented, restated_cells): restate the cell on the contract,
+//   requires {:si} ($M.0.dup[$add.ref($p0, 12)] == 0);
+// which the entry's requires proves at the call.
 type i1 = int;
 type i32 = int;
 type ref = int;

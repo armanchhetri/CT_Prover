@@ -13,58 +13,72 @@ ruby -I /home/ac7240/Documents/assignments/CT_Prover-wt/selective-inline/bam/bam
 
 ruby -I /home/ac7240/Documents/assignments/CT_Prover-wt/selective-inline/bam/bam-5/lib /home/ac7240/Documents/assignments/CT_Prover-wt/selective-inline/bam/bam-5/bin/bam --shadowing decrypt.bpl -o decrypt-tmp.bpl
 
-python3 /home/ac7240/Documents/assignments/CT_Prover-wt/selective-inline/script/selective_inline/apply.py decrypt-bool-0.bpl --report decrypt-bool-si.json --save decrypt-bool-0-full.bpl
+/home/ac7240/miniforge3/envs/ctprover/bin/python3 /home/ac7240/Documents/assignments/CT_Prover-wt/selective-inline/script/selective_inline/apply.py decrypt-bool-0.bpl --report decrypt-bool-si.json --save decrypt-bool-0-full.bpl
 
-selective-inline decrypt-bool-0.bpl (bool): 0 inlined, 3 contracts, 0 frame invariants, frame estimate 4, 0.2 s
+selective-inline decrypt-bool-0.bpl (bool): 0 inlined, 3 contracts, 0 frame invariants, frame estimate 4, 0.4 s
 
 boogie /doModSetAnalysis /errorLimit 0 /timeLimit 3600 decrypt-bool-0.bpl
 
-0.8288161754608154
+1.7883191108703613
 
 
-python3 /home/ac7240/Documents/assignments/CT_Prover-wt/selective-inline/script/selective_inline/rounds.py decrypt-bool-0.txt decrypt-bool-0.bpl decrypt-bool-1.bpl decrypt-bool-si-promote.txt
+/home/ac7240/miniforge3/envs/ctprover/bin/python3 /home/ac7240/Documents/assignments/CT_Prover-wt/selective-inline/script/selective_inline/rounds.py decrypt-bool-0.txt decrypt-bool-0.bpl decrypt-bool-1.bpl decrypt-bool-si-promote.txt
 
 boogie /doModSetAnalysis /errorLimit 0 /timeLimit 3600 decrypt-bool-1.bpl
 
-0.8002238273620605
+1.921849012374878
 
 
-python3 /home/ac7240/Documents/assignments/CT_Prover-wt/selective-inline/script/selective_inline/rounds.py decrypt-bool1.txt decrypt-bool-1.bpl decrypt-bool-2.bpl decrypt-bool-si-promote.txt
+/home/ac7240/miniforge3/envs/ctprover/bin/python3 /home/ac7240/Documents/assignments/CT_Prover-wt/selective-inline/script/selective_inline/rounds.py decrypt-bool1.txt decrypt-bool-1.bpl decrypt-bool-2.bpl decrypt-bool-si-promote.txt
 
 boogie /doModSetAnalysis /errorLimit 0 /timeLimit 3600 decrypt-bool-2.bpl
 
-0.803931474685669
+2.118184804916382
 
 
-geterror_pos_of_boogie_report.py decrypt-bool2.txt
+/home/ac7240/miniforge3/envs/ctprover/bin/python3 /home/ac7240/Documents/assignments/CT_Prover-wt/selective-inline/script/selective_inline/rounds.py decrypt-bool2.txt decrypt-bool-2.bpl decrypt-bool-3.bpl decrypt-bool-si-promote.txt
+
+boogie /doModSetAnalysis /errorLimit 0 /timeLimit 3600 decrypt-bool-3.bpl
+
+1.7134194374084473
+
+
+geterror_pos_of_boogie_report.py decrypt-bool3.txt
 
 totaltime
 ruby -I /home/ac7240/Documents/assignments/CT_Prover-wt/selective-inline/bam/bam-991/lib /home/ac7240/Documents/assignments/CT_Prover-wt/selective-inline/bam/bam-991/bin/bam --process_mark decrypt-tmp-2.bpl -o decrypt-shadow-0.bpl
 
-python3 /home/ac7240/Documents/assignments/CT_Prover-wt/selective-inline/script/selective_inline/apply.py decrypt-shadow-0.bpl --report decrypt-shadow-si.json --save decrypt-shadow-0-full.bpl
+/home/ac7240/miniforge3/envs/ctprover/bin/python3 /home/ac7240/Documents/assignments/CT_Prover-wt/selective-inline/script/selective_inline/apply.py decrypt-shadow-0.bpl --report decrypt-shadow-si.json --save decrypt-shadow-0-full.bpl
 
-selective-inline decrypt-shadow-0.bpl (shadow): 0 inlined, 3 contracts, 0 frame invariants, frame estimate 4, 0.2 s
+selective-inline decrypt-shadow-0.bpl (shadow): 0 inlined, 3 contracts, 0 frame invariants, frame estimate 4, 0.4 s
 
 boogie /doModSetAnalysis /errorLimit 0 /timeLimit 3600 decrypt-shadow-0.bpl
 
-0.837700366973877
+2.0264668464660645
 
 
-python3 /home/ac7240/Documents/assignments/CT_Prover-wt/selective-inline/script/selective_inline/rounds.py decrypt-shadow-0.txt decrypt-shadow-0.bpl decrypt-shadow-1.bpl decrypt-shadow-si-promote.txt
+/home/ac7240/miniforge3/envs/ctprover/bin/python3 /home/ac7240/Documents/assignments/CT_Prover-wt/selective-inline/script/selective_inline/rounds.py decrypt-shadow-0.txt decrypt-shadow-0.bpl decrypt-shadow-1.bpl decrypt-shadow-si-promote.txt
 
 boogie /doModSetAnalysis /errorLimit 0 /timeLimit 3600 decrypt-shadow-1.bpl
 
-0.8754773139953613
+2.014371395111084
 
 
-python3 /home/ac7240/Documents/assignments/CT_Prover-wt/selective-inline/script/selective_inline/rounds.py decrypt-shadow1.txt decrypt-shadow-1.bpl decrypt-shadow-2.bpl decrypt-shadow-si-promote.txt
+/home/ac7240/miniforge3/envs/ctprover/bin/python3 /home/ac7240/Documents/assignments/CT_Prover-wt/selective-inline/script/selective_inline/rounds.py decrypt-shadow1.txt decrypt-shadow-1.bpl decrypt-shadow-2.bpl decrypt-shadow-si-promote.txt
 
 boogie /doModSetAnalysis /errorLimit 0 /timeLimit 3600 decrypt-shadow-2.bpl
 
-0.8596451282501221
+2.173870801925659
 
 
-geterror_pos_of_boogie_report.py decrypt-shadow2.txt
+/home/ac7240/miniforge3/envs/ctprover/bin/python3 /home/ac7240/Documents/assignments/CT_Prover-wt/selective-inline/script/selective_inline/rounds.py decrypt-shadow2.txt decrypt-shadow-2.bpl decrypt-shadow-3.bpl decrypt-shadow-si-promote.txt
+
+boogie /doModSetAnalysis /errorLimit 0 /timeLimit 3600 decrypt-shadow-3.bpl
+
+1.9455254077911377
+
+
+geterror_pos_of_boogie_report.py decrypt-shadow3.txt
 
 totaltime
-[2.7313573360443115, 2.869314670562744]
+[8.203596353530884, 8.813665628433228]

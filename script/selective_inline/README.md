@@ -46,7 +46,14 @@ Every other procedure loses `{:inline 1}` and gets:
 
 - `modifies`: the globals it and its callees assign;
 - `requires {:si} ...`: the parameters its obligations need public
-  (`$pK.dup == 0` in step 2, `$pK == $pK.shadow` in step 3), checked at every call;
+  (`$pK.dup == 0` in step 2, `$pK == $pK.shadow` in step 3), and the memory
+  cells they read at a fixed offset from a parameter
+  (`$M.x.dup[$add.ref($pK, off)] == 0` in step 2,
+  `$M.x[$add.ref($pK, off)] == $M.x.shadow[$add.ref($pK.shadow, off)]` in step 3),
+  checked at every call. A caller demands what these read, so a caller that
+  is a contract too restates them in turn, up to the entry. A cell demanded
+  this way never makes an earlier write relevant: if something overwrites it,
+  the clause fails at the call and is dropped;
 - `ensures {:si} ...`: a frame per memory region whose written buffers have a
   known extent, and the same frame as `assert {:frame_inv}` at each loop head
   (against snapshot locals `sel.*` taken at entry);
@@ -87,34 +94,50 @@ its procedure in `<e>-<stage>-si-promote.txt`, and the stage is redone from
 `<e>-<stage>-0-full.bpl` with that procedure inlined, at most 6 times.
 Added clauses never enter `errorline.txt`.
 
-## Known precision limit
+## Facts about memory
 
-A restated precondition can only talk about parameters. An obligation inside
-a contract procedure loses any fact that the entry knows about memory, such as
-a field `public_in` makes public. On the toy, `toy_priv.c:20` and `:25:18` are
-then reported, although the stock run proves them. `--context-budget N`
-inlines the call paths to the procedures with the most obligations while the
-frame estimate stays within N frames, and with N = 100 the toy matches the
-stock run.
+An obligation inside a contract procedure only knows what the contract's
+`requires` say. Without the memory-cell clauses (`--no-cell-requires`) it
+loses every fact the entry knows about memory, such as a field `public_in`
+makes public, and four cases get extra alarms (see the checks below). The
+tests in `tests/` are minimal versions of them, and `tests/run.sh` runs each
+through the round loop with and without the cell clauses:
 
-`tests/memfact.bpl` shows it in 39 lines, and `tests/run.sh` checks it
-(stock 0 errors, selective 1, selective with `--context-budget 100` 0).
+| test | from | shape |
+|---|---|---|
+| `memfact.bpl` | toy `toy_priv.c:20` | the contract branches on a field the entry made public |
+| `memfact_loop.bpl` | P4_3 `aes_core.c:1748`, P4_4 `:1556` | the same, through a loop counter and bam's loop invariant |
+| `memfact_chain.bpl` | P6_17 `des_tab.c:251` | one contract loads the field and passes it to another, which branches on it |
 
-## Checks (2026-10-30; default changed to `--ret-policy inline` on 11-02)
+Cells at an unknown offset (a buffer read in a loop) and cells reached
+through a global are not restated. `--context-budget N` inlines the call
+paths to the procedures with the most obligations while the frame estimate
+stays within N frames.
 
-On the toy and on P6_27 no contract procedure has a needed result, so the two
-policies make the same decision (the `-si.json` files are identical); the
-rows below hold for both.
+## Checks (2026-11-02)
 
-The whole pipeline (`vfct_find_bug.py`, with `--selinline` for the selective rows), with the default options unless noted:
+The whole pipeline (`vfct_find_bug.py`, stock and with `--selinline`) on the
+Table 3 cases that finish (all but P5_1, P6_5, P6_16, P6_19) and the toy.
+Alarms are the source locations (file:line:col) of the failed assertions in
+the last run of each step. All 24 runs ran at the same time on one machine, so
+the small cases' times include that load.
 
-| case | mode | step 2 | step 3 | wall | peak memory | alarm locations (file:line:col), step 2 / step 3 |
-|---|---|---|---|---|---|---|
-| toy | stock (no flag) | 2 rounds | 2 rounds | 15 s | | 5 / 4; files identical to the stock run |
-| toy | selective | 3 rounds, 3 contracts | 3 rounds | 15 s | | 7 / 6 (2 extra: the precision limit above) |
-| toy | selective, `--context-budget 100` | 2 rounds, 1 contract | 2 rounds | 15 s | | 5 / 4, the stock sets |
-| P6_27 BearSSL RSA i32 | stock | 4 rounds, 127 s | 3 rounds, 401 s | 8 min 49 s | 1.0 GB | 59 / 59 |
-| P6_27 | selective | 4 rounds, 15 s (4 inlined, 41 contracts) | 4 rounds, 17 s | 32 s | 127 MB | 59 / 59, the stock sets |
+| case | stock wall / MB | selective wall / MB | step 2 / step 3 alarms, stock | selective, default | `--no-cell-requires` |
+|---|---|---|---|---|---|
+| P4_3 | 56 s / 164 | 83 s / 158 | 49 / 49 | same sets | +1 `aes_core.c:1748:13` |
+| P4_4 | 54 s / 153 | 79 s / 152 | 49 / 49 | same sets | +1 `aes_core.c:1556:13` |
+| P5_11 | 38 s / 142 | 85 s / 140 | 4 / 4 | same sets | same sets |
+| P6_1 | 19 s / 119 | 55 s / 120 | 1 / 1 | same sets | same sets |
+| P6_2 | 16 s / 113 | 49 s / 116 | 1 / 1 | same sets | same sets |
+| P6_13 | 18 s / 119 | 45 s / 119 | 4 / 4 | same sets | same sets |
+| P6_14 | 28 s / 131 | 63 s / 129 | 34 / 34 | same sets | same sets |
+| P6_15 | 29 s / 131 | 66 s / 132 | 34 / 34 | same sets | same sets |
+| P6_17 | 22 s / 128 | 76 s / 131 | 8 / 8 | same sets | +1 `des_tab.c:251:2` |
+| P6_18 | 20 s / 127 | 70 s / 131 | 8 / 8 | same sets | same sets |
+| P6_27 | 528 s / 989 | 96 s / 127 | 59 / 59 | same sets | same sets |
+| toy | 29 s / 110 | 51 s / 113 | 5 / 4 | same sets | +2 `toy_priv.c:20:6`, `:25:18` |
+
+`--ret-policy ensures` gives the stock sets on every case too.
 
 `bech/toy/RSA/run-selective-inline.log` is the toy run with the default
 options; `run.log` is the stock run.

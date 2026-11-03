@@ -15,7 +15,10 @@ result is needed) or treats it as a contract.  A contract procedure loses
     and the same frame as a loop invariant at each loop head of it and of its
     inlined callees, against snapshot locals taken at entry;
   * restated preconditions for the parameters its obligations need public
-    (`requires ($pK.dup == 0)` in step 2, `requires ($pK == $pK.shadow)` in step 3);
+    (`requires ($pK.dup == 0)` in step 2, `requires ($pK == $pK.shadow)` in step 3)
+    and for the memory cells they read at a fixed offset from a parameter
+    (`requires ($M.x.dup[$add.ref($pK, off)] == 0)`, or both runs' cells
+    equal in step 3; off with --no-cell-requires);
   * with --ret-policy ensures, a public-return postcondition when only its
     result is needed (`ensures ($r.dup == 0)` / `($r == $r.shadow)`); by
     default (--ret-policy inline) such a procedure is inlined instead.
@@ -105,6 +108,7 @@ def decide(prod, a):
     def analysis(seed):
         return demand.Analysis(prod, fps, seed=seed, ret_policy=a.ret_policy, force_inline=a.inline,
                                local_demand=not a.no_local_demand, requires_demand=not a.no_requires,
+                               cell_requires=not a.no_cell_requires,
                                log=lambda m: None).run()
     an = analysis(set())
     if a.context_budget:
@@ -143,6 +147,22 @@ def contract_text(prod, builder, an, n, a):
             ret.append("(%s == 0)" % tw if prod.stage == "bool" else "(%s == %s)" % (r, tw))
     req = []
     if n in an.entry_demand and not a.no_requires:
+        params = {x for x, _ in prod.P.procs[n].params}
+        cells = [] if a.no_cell_requires else an.entry_demand[n][1] + an.entry_demand[n][2]
+        for cell in demand.restated_cells(prod, cells):
+            if prod.stage == "bool":
+                cl = "(%s == 0)" % demand.cell_text(cell)
+            else:
+                reg, root, rng = cell
+                if reg.endswith(".shadow"):
+                    reg, root = reg[:-len(".shadow")], demand.twin_root(root)
+                tw = (reg + ".shadow", demand.twin_root(root), rng)
+                if not (demand.root_args(root) | demand.root_args(tw[1])) <= params \
+                        or tw[0] not in prod.P.gvars:
+                    continue
+                cl = "(%s == %s)" % (demand.cell_text((reg, root, rng)), demand.cell_text(tw))
+            if cl not in req:
+                req.append(cl)
         for pn in sorted(an.entry_demand[n][0]):
             if prod.stage == "bool":
                 if pn.endswith(".dup"):
@@ -248,6 +268,8 @@ def main():
     ap.add_argument("--no-local-demand", action="store_true",
                     help="obligations inside contract procedures do not pull their callees inline")
     ap.add_argument("--no-requires", action="store_true", help="no restated preconditions")
+    ap.add_argument("--no-cell-requires", action="store_true",
+                    help="restate parameters only, no memory cells")
     ap.add_argument("--inline", default="", help="comma list: force inline")
     ap.add_argument("--context-budget", type=int, default=0,
                     help="also inline the call paths to the procedures with the most obligations "

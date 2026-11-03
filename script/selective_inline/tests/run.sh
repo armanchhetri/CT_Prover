@@ -1,25 +1,40 @@
 #!/bin/sh
-# Runs memfact.bpl three ways and checks the number of Boogie errors:
-#   stock (as bam writes it)               0 errors
-#   apply.py (default options)             1 error, the obligation in priv
-#   apply.py --context-budget 100          0 errors (priv inlined again)
+# Runs every tests/*.bpl three ways, each through the round loop of the
+# pipeline (Boogie, then rounds.py until no bam invariant or added clause
+# fails), and checks the number of alarms ("This assertion might not hold")
+# against the file's first line, `// expect: stock A, no-cell-requires B, default C`:
+#   stock              the file as bam writes it
+#   no-cell-requires   apply.py --no-cell-requires (contracts restate parameters only)
+#   default            apply.py
 # Needs boogie on PATH, as the pipeline does.
 cd "$(dirname "$0")"
+HERE=$(pwd)
 T=$(mktemp -d)
 fail=0
-check() {   # name, expected errors, bpl
-	out=$(boogie /doModSetAnalysis /errorLimit 0 "$3")
-	n=$(printf '%s\n' "$out" | grep -c "Error:")
-	if [ "$n" -eq "$2" ]; then r=ok; else r=FAIL; fail=1; fi
-	printf '%-28s %d errors (expected %d)  %s\n' "$1" "$n" "$2" "$r"
-	printf '%s\n' "$out" | grep "Error:" | sed 's/^/    /'
+alarms() {  # bpl -> alarms after the round loop
+	i=0
+	boogie /doModSetAnalysis /errorLimit 0 "$1" > "$T/r$i.txt"
+	cur=$1
+	while python3 -c "import sys; sys.path.insert(0, '$HERE/..'); import rounds; sys.exit(0 if rounds.pending('$T/r$i.txt', '$cur') else 1)"; do
+		(cd "$T" && python3 "$HERE/../rounds.py" "r$i.txt" "$cur" "$T/b$((i+1)).bpl" > /dev/null)
+		i=$((i+1)); cur=$T/b$i.bpl
+		boogie /doModSetAnalysis /errorLimit 0 "$cur" > "$T/r$i.txt"
+	done
+	grep -c "This assertion might not hold" "$T/r$i.txt"
 }
-check stock 0 memfact.bpl
-cp memfact.bpl "$T/default.bpl"
-python3 ../apply.py "$T/default.bpl" >/dev/null
-check "selective, default" 1 "$T/default.bpl"
-cp memfact.bpl "$T/budget.bpl"
-python3 ../apply.py "$T/budget.bpl" --context-budget 100 >/dev/null
-check "selective, budget 100" 0 "$T/budget.bpl"
+check() {   # test, mode, expected, bpl
+	n=$(alarms "$4")
+	if [ "$n" -eq "$3" ]; then r=ok; else r=FAIL; fail=1; fi
+	printf '%-20s %-18s %d alarms (expected %d)  %s\n' "$1" "$2" "$n" "$3" "$r"
+}
+for f in *.bpl; do
+	t=${f%.bpl}
+	set -- $(head -1 "$f" | sed 's/[^0-9 ]//g')
+	check "$t" stock "$1" "$f"
+	cp "$f" "$T/nc.bpl"; python3 ../apply.py "$T/nc.bpl" --no-cell-requires > /dev/null
+	check "$t" no-cell-requires "$2" "$T/nc.bpl"
+	cp "$f" "$T/d.bpl"; python3 ../apply.py "$T/d.bpl" > /dev/null
+	check "$t" default "$3" "$T/d.bpl"
+done
 rm -rf "$T"
 exit $fail

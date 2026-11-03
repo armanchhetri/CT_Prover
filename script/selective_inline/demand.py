@@ -503,8 +503,13 @@ class DemandSlice(Slice):
     values.  `table(sl, st)` answers for every call as in ddquery."""
 
     def __init__(self, proc, consts, criteria, table, exit_cells=(), ret_demand=(), bases=None,
-                 pre_demand=()):
+                 pre_demand=(), pre_cells=None):
         self.p, self.consts, self.table = proc, consts, table
+        # cells (in this procedure's terms) that the restated preconditions of
+        # a contract callee read, per call.  A weak demand: carried back to the
+        # entry (so this procedure's own contract restates them) but never
+        # makes a write relevant; an overwritten cell only fails the requires
+        self.pre_cells = dict(pre_cells or {})
         self.criteria = list(criteria)
         self.exit_cells = list(exit_cells)
         self.ret_demand = set(ret_demand)
@@ -526,11 +531,19 @@ class DemandSlice(Slice):
         self.why = {}
         self.demanded = set(self.ret_demand) | self.pre_demand
         self.dem_after = {}
+        self.weak_in = {}
         self._run_multi()
 
     def _cut_multi(self):
         cfg = self.cfg
-        targets = {b for b, _ in self.criteria}
+        targets = {b for b, _ in self.criteria} | {b for b, _ in self.pre_cells}
+        if self.pre_demand:
+            # the calls whose arguments the restated preconditions of contract
+            # callees mention: kept even when nothing else in this procedure is
+            for b in cfg.order:
+                for st in cfg.blocks[b]:
+                    if st[0] == "call" and any(evars(a, set()) & self.pre_demand for a in st[4]):
+                        targets.add(b)
         want_exit = bool(self.exit_cells or self.ret_demand)
         rets = [b for b in cfg.order if cfg.blocks[b] and cfg.blocks[b][-1][0] == "return"]
         if want_exit:
@@ -608,6 +621,27 @@ class DemandSlice(Slice):
                     if p not in work:
                         work.append(p)
         self.dem_in = dem_in
+        self.weak_in = self._weak_cells() if self.pre_cells else {}
+
+    def _weak_cells(self):
+        """the pre_cells demanded at each block entry (no statement kills them)"""
+        cfg = self.cfg
+        pr = cfg.preds()
+        weak = {b: set() for b in cfg.order}
+        work = list(cfg.order)
+        while work:
+            b = work.pop()
+            cur = set()
+            for s in cfg.succs(b):
+                cur |= weak[s]
+            for i in range(len(cfg.blocks[b])):
+                cur |= set(self.pre_cells.get((b, i), ()))
+            if cur != weak[b]:
+                weak[b] = cur
+                for p in pr[b]:
+                    if p not in work:
+                        work.append(p)
+        return weak
 
     # product-program memcpy/memset take both copies' maps and arguments
     def mem_reads(self, st):
@@ -641,9 +675,11 @@ class DemandSlice(Slice):
 
     def entry_demand(self):
         params = {a for a, _ in self.p.params} & self.demanded
-        cells = [c for c in self.dem_in.get(self.cfg.entry, ())
-                 if c[1] is not UNKNOWN and c[1][0] in ("arg", "deref")]
-        return params, cells
+        def keep(cs):
+            return [c for c in cs if c[1] is not UNKNOWN and c[1][0] in ("arg", "deref")]
+        cells = keep(self.dem_in.get(self.cfg.entry, ()))
+        weak = [c for c in keep(self.weak_in.get(self.cfg.entry, ())) if c not in cells]
+        return params, cells, weak
 
 
 # --------------------------------------------------------------------------
@@ -685,7 +721,7 @@ class Analysis:
 
     def __init__(self, prod, fps, seed=(), ret_policy="inline", force_inline=(),
                  force_contract=(), max_iter=8, log=print, entry_sites=True, local_demand=True,
-                 requires_demand=True):
+                 requires_demand=True, cell_requires=True):
         self.prod, self.fps, self.log = prod, fps, log
         self.ret_policy = ret_policy
         # whether the sites of a contract procedure create demand inside its body
@@ -695,6 +731,8 @@ class Analysis:
         # the arguments they mention are demanded in the caller (the caller's own
         # contract then restates what discharges them, up to the entry)
         self.requires_demand = requires_demand
+        # whether contracts restate memory cells too (restated_cells)
+        self.cell_requires = cell_requires
         # whether the entry's own sites create demand (they are always checked;
         # without demand their inputs may be havocked by contracts)
         self.entry_sites = entry_sites
@@ -710,7 +748,7 @@ class Analysis:
     def _reset(self):
         self.exit_cells = defaultdict(set)      # callee -> cells (callee terms)
         self.ret_demand = defaultdict(set)      # callee -> ret var names
-        self.entry_demand = {}                  # proc -> (params, cells)
+        self.entry_demand = {}                  # proc -> (params, cells, weak cells)
         self.slices = {}
         self.relevant_calls = defaultdict(set)  # callee -> {(caller, line)}
         self.relevant_why = defaultdict(set)    # callee -> {"ret", "write", "ctx"}
@@ -760,6 +798,10 @@ class Analysis:
                 if not p.has_body or n not in prod.live:
                     continue
                 callee_keys = tuple(sorted((c, repr(self.entry_demand.get(c)) if c in self.inline
+                                            else repr((sorted(self.entry_demand[c][0]),
+                                                       restated_cells(prod, self.entry_demand[c][1]
+                                                                      + self.entry_demand[c][2])))
+                                            if self.requires_demand
                                             else repr(sorted(self.entry_demand[c][0])))
                                            for c in prod.calls.get(n, ())
                                            if c in self.entry_demand))
@@ -786,15 +828,17 @@ class Analysis:
                 ex = self.exit_cells.get(n, set())
                 rd = self.ret_demand.get(n, set())
                 pre = self._requires_demand(p) if self.requires_demand else set()
-                if not crit and not ex and not rd and not pre:
+                pcells = (self._requires_cells(p, fps.bases.get(n))
+                          if self.requires_demand and self.cell_requires else {})
+                if not crit and not ex and not rd and not pre and not pcells:
                     continue
                 sl = DemandSlice(p, prod.consts, crit, table, exit_cells=ex, ret_demand=rd,
-                                 bases=fps.bases.get(n), pre_demand=pre)
+                                 bases=fps.bases.get(n), pre_demand=pre, pre_cells=pcells)
                 self.slices[n] = sl
                 ed = sl.entry_demand()
-                key = (frozenset(ed[0]), frozenset(ed[1]))
+                key = (frozenset(ed[0]), frozenset(ed[1]), frozenset(ed[2]))
                 old = self.entry_demand.get(n)
-                if old is None or (frozenset(old[0]), frozenset(old[1])) != key:
+                if old is None or (frozenset(old[0]), frozenset(old[1]), frozenset(old[2])) != key:
                     self.entry_demand[n] = ed
                     changed = True
                 for (b, i), why in sl.why.items():
@@ -831,6 +875,33 @@ class Analysis:
                 break
         self.log("demand: %d passes, %d procedures sliced, %d inlined"
                  % (it + 1, len(self.slices), len(self.inline)))
+
+    def _requires_cells(self, p, bases):
+        """{call key: cells in p's terms} that the restated memory preconditions
+        of the contract callees of `p` read (see restated_cells), mapped
+        through the call arguments."""
+        prod = self.prod
+        out = {}
+        if bases is None:
+            return out
+        for b in p.order:
+            for i, st in enumerate(p.blocks[b]):
+                if st[0] != "call":
+                    continue
+                c = st[3]
+                if c not in prod.P.procs or c in self.inline or dropped_call(c) or c in MEM_MODELS:
+                    continue
+                ed = self.entry_demand.get(c)
+                if not ed:
+                    continue
+                cells = restated_cells(prod, ed[1] + ed[2])
+                if not cells:
+                    continue
+                am = argmap_of(prod, bases, c, st)
+                mapped = [m for m in (subst_cell(cell, am) for cell in cells) if m[1] is not None]
+                if mapped:
+                    out[(b, i)] = mapped
+        return out
 
     def _requires_demand(self, p):
         """Variables of the arguments that the restated preconditions of the
@@ -882,6 +953,59 @@ class Analysis:
                           "result demanded, public-return postcondition" if "ret" in kinds else
                           "no relevant call")
         return out, why
+
+
+def restated_cells(prod, cells):
+    """The entry-demand cells a contract restates as a precondition: a single
+    cell at a known offset from a parameter (or from a pointer loaded through
+    one), in a taint map `$M.x.dup` (step 2) or in either run's map (step 3)."""
+    out = []
+    for reg, root, rng in cells:
+        if root is UNKNOWN or root is None or rng is None or rng[1] - rng[0] != 1:
+            continue
+        if prod.stage == "bool" and not reg.endswith(".dup"):
+            continue
+        if root_text(root) is None:
+            continue
+        out.append((reg, root, rng))
+        if prod.stage == "shadow":
+            # the clause equates both runs' cells: both are read
+            tw = (twin(reg), twin_root(root), rng)
+            out.append(tw)
+    return sorted(set(out), key=repr)
+
+
+def root_args(root):
+    """the parameters a root's address is computed from"""
+    if root[0] == "arg":
+        return {root[1]}
+    if root[0] == "deref":
+        return root_args(root[2])
+    return set()
+
+
+def root_text(root):
+    """the address a root stands for, as Boogie text; None if not expressible"""
+    if root[0] == "arg":
+        return root[1]
+    if root[0] == "deref" and root[3] is not None:
+        inner = root_text(root[2])
+        return None if inner is None else "%s[$add.ref(%s, %d)]" % (root[1], inner, root[3])
+    return None
+
+
+def cell_text(cell):
+    reg, root, rng = cell
+    return "%s[$add.ref(%s, %d)]" % (reg, root_text(root), rng[0])
+
+
+def twin_root(root):
+    """the other run's copy of a root in a shadow product"""
+    if root[0] == "arg":
+        return ("arg", twin(root[1]))
+    if root[0] == "deref":
+        return ("deref", twin(root[1]), twin_root(root[2]), root[3])
+    return root
 
 
 class _InlineView:
