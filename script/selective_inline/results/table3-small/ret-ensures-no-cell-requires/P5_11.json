@@ -1,0 +1,50 @@
+{
+ "stock": {
+  "bool": {
+   "rounds": 2,
+   "alarms": [
+    "des.c:612:10",
+    "des.c:612:5",
+    "des.c:614:9",
+    "des.c:615:9"
+   ],
+   "other": []
+  },
+  "shadow": {
+   "rounds": 2,
+   "alarms": [
+    "des.c:612:10",
+    "des.c:612:5",
+    "des.c:614:9",
+    "des.c:615:9"
+   ],
+   "other": []
+  },
+  "wall": 37.78,
+  "peak_mb": 142
+ },
+ "si": {
+  "bool": {
+   "rounds": 4,
+   "alarms": [
+    "des.c:612:10",
+    "des.c:612:5",
+    "des.c:614:9",
+    "des.c:615:9"
+   ],
+   "other": []
+  },
+  "shadow": {
+   "rounds": 5,
+   "alarms": [
+    "des.c:612:10",
+    "des.c:612:5",
+    "des.c:614:9",
+    "des.c:615:9"
+   ],
+   "other": []
+  },
+  "wall": 70.28,
+  "peak_mb": 129
+ }
+}

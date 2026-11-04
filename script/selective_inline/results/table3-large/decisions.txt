@@ -1,0 +1,14 @@
+default P5_1 decrypt-bool-0.bpl (bool): 69 inlined, 10 contracts, 64 frame invariants, frame estimate 17114, 18.5 s 
+default P6_16 sign-bool-0.bpl (bool): 46 inlined, 2 contracts, 2 frame invariants, frame estimate 545, 2.2 s 
+default P6_16 sign-shadow-0.bpl (shadow): 46 inlined, 2 contracts, 2 frame invariants, frame estimate 545, 2.2 s 
+default P6_19 sign-bool-0.bpl (bool): 53 inlined, 2 contracts, 32 frame invariants, frame estimate 823, 2.0 s 
+default P6_19 sign-shadow-0.bpl (shadow): 53 inlined, 2 contracts, 32 frame invariants, frame estimate 823, 2.2 s 
+default P6_5 decrypt-bool-0.bpl (bool): 45 inlined, 1 contracts, 2 frame invariants, frame estimate 539, 2.1 s 
+default P6_5 decrypt-shadow-0.bpl (shadow): 45 inlined, 1 contracts, 2 frame invariants, frame estimate 539, 2.1 s 
+ret-ensures P5_1 decrypt-bool-0.bpl (bool): 44 inlined, 35 contracts, 64 frame invariants, frame estimate 2453, 21.6 s 
+ret-ensures P6_16 sign-bool-0.bpl (bool): 23 inlined, 25 contracts, 2 frame invariants, frame estimate 211, 2.2 s 
+ret-ensures P6_16 sign-shadow-0.bpl (shadow): 23 inlined, 25 contracts, 2 frame invariants, frame estimate 211, 2.1 s 
+ret-ensures P6_19 sign-bool-0.bpl (bool): 24 inlined, 31 contracts, 32 frame invariants, frame estimate 177, 2.1 s 
+ret-ensures P6_19 sign-shadow-0.bpl (shadow): 24 inlined, 31 contracts, 32 frame invariants, frame estimate 177, 2.2 s 
+ret-ensures P6_5 decrypt-bool-0.bpl (bool): 23 inlined, 23 contracts, 2 frame invariants, frame estimate 205, 2.1 s 
+ret-ensures P6_5 decrypt-shadow-0.bpl (shadow): 23 inlined, 23 contracts, 2 frame invariants, frame estimate 205, 2.0 s 

@@ -1,0 +1,56 @@
+{
+ "stock": {
+  "bool": {
+   "rounds": 2,
+   "alarms": [
+    "toy_modpow.c:16:2",
+    "toy_modpow.c:20:7",
+    "toy_modpow.c:24:7",
+    "toy_priv.c:25:2",
+    "toy_priv.c:37:13"
+   ],
+   "other": []
+  },
+  "shadow": {
+   "rounds": 2,
+   "alarms": [
+    "toy_modpow.c:16:2",
+    "toy_modpow.c:20:7",
+    "toy_modpow.c:24:7",
+    "toy_priv.c:25:2"
+   ],
+   "other": []
+  },
+  "wall": 29.14,
+  "peak_mb": 110
+ },
+ "si": {
+  "bool": {
+   "rounds": 3,
+   "alarms": [
+    "toy_modpow.c:16:2",
+    "toy_modpow.c:20:7",
+    "toy_modpow.c:24:7",
+    "toy_priv.c:20:6",
+    "toy_priv.c:25:18",
+    "toy_priv.c:25:2",
+    "toy_priv.c:37:13"
+   ],
+   "other": []
+  },
+  "shadow": {
+   "rounds": 3,
+   "alarms": [
+    "toy_modpow.c:16:2",
+    "toy_modpow.c:20:7",
+    "toy_modpow.c:24:7",
+    "toy_priv.c:20:6",
+    "toy_priv.c:25:18",
+    "toy_priv.c:25:2"
+   ],
+   "other": []
+  },
+  "wall": 41.91,
+  "peak_mb": 113
+ }
+}

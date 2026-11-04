@@ -116,6 +116,9 @@ stays within N frames.
 
 ## Checks (2026-11-02)
 
+The full report, with the four large cases and the per-case alarm sets, is
+`results/REPORT.md`.
+
 The whole pipeline (`vfct_find_bug.py`, stock and with `--selinline`) on the
 Table 3 cases that finish (all but P5_1, P6_5, P6_16, P6_19) and the toy.
 Alarms are the source locations (file:line:col) of the failed assertions in

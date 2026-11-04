@@ -1,0 +1,38 @@
+{
+ "stock": {
+  "bool": {
+   "rounds": 1,
+   "alarms": [
+    "aes_small_dec.c:77:14"
+   ],
+   "other": []
+  },
+  "shadow": {
+   "rounds": 1,
+   "alarms": [
+    "aes_small_dec.c:77:14"
+   ],
+   "other": []
+  },
+  "wall": 18.81,
+  "peak_mb": 119
+ },
+ "si": {
+  "bool": {
+   "rounds": 3,
+   "alarms": [
+    "aes_small_dec.c:77:14"
+   ],
+   "other": []
+  },
+  "shadow": {
+   "rounds": 3,
+   "alarms": [
+    "aes_small_dec.c:77:14"
+   ],
+   "other": []
+  },
+  "wall": 51.41,
+  "peak_mb": 120
+ }
+}

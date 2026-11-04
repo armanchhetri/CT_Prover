@@ -1,0 +1,68 @@
+{
+ "stock": {
+  "bool": {
+   "rounds": 1,
+   "alarms": [
+    "des_tab.c:211:5",
+    "des_tab.c:212:5",
+    "des_tab.c:213:5",
+    "des_tab.c:214:5",
+    "des_tab.c:215:5",
+    "des_tab.c:216:5",
+    "des_tab.c:217:5",
+    "des_tab.c:218:5"
+   ],
+   "other": []
+  },
+  "shadow": {
+   "rounds": 1,
+   "alarms": [
+    "des_tab.c:211:5",
+    "des_tab.c:212:5",
+    "des_tab.c:213:5",
+    "des_tab.c:214:5",
+    "des_tab.c:215:5",
+    "des_tab.c:216:5",
+    "des_tab.c:217:5",
+    "des_tab.c:218:5"
+   ],
+   "other": []
+  },
+  "wall": 21.65,
+  "peak_mb": 128
+ },
+ "si": {
+  "bool": {
+   "rounds": 4,
+   "alarms": [
+    "des_tab.c:211:5",
+    "des_tab.c:212:5",
+    "des_tab.c:213:5",
+    "des_tab.c:214:5",
+    "des_tab.c:215:5",
+    "des_tab.c:216:5",
+    "des_tab.c:217:5",
+    "des_tab.c:218:5",
+    "des_tab.c:251:2"
+   ],
+   "other": []
+  },
+  "shadow": {
+   "rounds": 5,
+   "alarms": [
+    "des_tab.c:211:5",
+    "des_tab.c:212:5",
+    "des_tab.c:213:5",
+    "des_tab.c:214:5",
+    "des_tab.c:215:5",
+    "des_tab.c:216:5",
+    "des_tab.c:217:5",
+    "des_tab.c:218:5",
+    "des_tab.c:251:2"
+   ],
+   "other": []
+  },
+  "wall": 68.37,
+  "peak_mb": 131
+ }
+}

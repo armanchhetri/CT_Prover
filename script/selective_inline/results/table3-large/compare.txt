@@ -1,0 +1,22 @@
+P5_1   big     bool   running  rounds  3 alarms   0 | c2 59 +0 -59 | c2-noframes 59 +0 -59 | c2-noinv 59 +0 -59 | c2-norequires 47 +0 -47 | c4 58 +0 -58
+   wall None MB None
+P5_1   big-ens bool   running  rounds  3 alarms   0 | c2 59 +0 -59 | c2-noframes 59 +0 -59 | c2-noinv 59 +0 -59 | c2-norequires 47 +0 -47 | c4 58 +0 -58
+   wall 21600.01 MB 16892
+P6_5   big     bool   final    rounds 10 alarms  71 | base 71 +0 -0 | c1 71 +0 -0 | c3 71 +0 -0
+P6_5   big     shadow final    rounds  3 alarms   0 | c1 71 +0 -71
+   wall 21600.02 MB 1393
+P6_5   big-ens bool   final    rounds  9 alarms  71 | base 71 +0 -0 | c1 71 +0 -0 | c3 71 +0 -0
+P6_5   big-ens shadow final    rounds 14 alarms  71 | c1 71 +0 -0
+   wall 3316.42 MB 608
+P6_16  big     bool   final    rounds  9 alarms  72 | base 72 +0 -0 | c1 86 +0 -14 | c2 94 +0 -22 | c3 72 +0 -0
+P6_16  big     shadow final    rounds  7 alarms   0 | base-run1input 31 +0 -31 | c1 72 +0 -72 | c3 72 +0 -72
+   wall 21600.02 MB 1392
+P6_16  big-ens bool   final    rounds  9 alarms  72 | base 72 +0 -0 | c1 86 +0 -14 | c2 94 +0 -22 | c3 72 +0 -0
+P6_16  big-ens shadow final    rounds 14 alarms  72 | base-run1input 31 +41 -0 | c1 72 +0 -0 | c3 72 +0 -0
+   wall 2943.46 MB 595
+P6_19  big     bool   final    rounds  9 alarms  70 | base 70 +0 -0 | c1 84 +0 -14 | c2 92 +0 -22 | c3 70 +0 -0
+P6_19  big     shadow final    rounds  5 alarms   0 | c1 41 +0 -41 | c3 41 +0 -41
+   wall 21600.01 MB 2278
+P6_19  big-ens bool   final    rounds  9 alarms  70 | base 70 +0 -0 | c1 84 +0 -14 | c2 92 +0 -22 | c3 70 +0 -0
+P6_19  big-ens shadow final    rounds 14 alarms  70 | c1 41 +30 -1 | c3 41 +30 -1
+   wall 4036.2 MB 479
