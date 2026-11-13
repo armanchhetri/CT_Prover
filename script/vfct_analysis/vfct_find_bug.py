@@ -25,6 +25,10 @@ LOOPLIMIT = "1"
 PHASAR  = os.path.join(CT_ROOT, "phasar/build/tools/phasar-llvm/phasar-llvm")
 BAMPATH = os.path.join(CT_ROOT, "bam", "bam-")
 
+# Candidate loop invariants for public_in memory cells (public_mem_inv.py),
+# added to the step-2 and step-3 inputs. Set to False to run without them.
+PUBMEM_INV = True
+
 # 获取父目录名字 以及所在lib的名字
 Source = os.path.basename(os.getcwd())
 LIB = os.path.dirname(os.getcwd())
@@ -398,8 +402,8 @@ def one_and_two_and_three():
 
         
         t6 = productbpl(boogiefile, tmpboogiefile, AcceptTaint, ShadowProduct, SplitAssert, "one_and_two_and_three")
-        # 可选：为 public_in 内存单元加候选循环不变式 (public_mem_inv.py)
-        if os.environ.get("CT_PUBMEM_INV") == "1":
+        # 为 public_in 内存单元加候选循环不变式, see PUBMEM_INV at the top
+        if PUBMEM_INV:
             t6 = t6 + runcommand("python3 " + os.path.join(CT_ROOT, "script/vfct_analysis/public_mem_inv.py") + " . " + item, workdir = "one_and_two_and_three")
         totaltime = restime1 + restime2+bechtime
         islowtaintpass = 0

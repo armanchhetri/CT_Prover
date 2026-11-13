@@ -138,7 +138,7 @@ from 5.1 remain, so `EC_182` is still not proved.
 
 ### 4.2 After the public-memory candidates (5.1)
 
-Select fix plus `CT_PUBMEM_INV=1` (section 5.1, "Fix"); outputs in
+Select fix plus the public-memory candidates (section 5.1, "Fix"); outputs in
 `*/one_and_two_and_three/` and `*/run.log`.
 
 | | Step 2 | Step 3 | Rounds (step 2 / 3) | Time |
@@ -206,10 +206,10 @@ model. It is a completeness problem, not a soundness one: forgetting values
 only adds behaviors. Step 1 has no such problem, which is why benchmarks
 proved by taint alone are not affected.
 
-**Fix (applied, opt-in).** `script/vfct_analysis/public_mem_inv.py` adds
+**Fix (applied, on by default).** `script/vfct_analysis/public_mem_inv.py` adds
 candidates of the form "this public memory cell holds the same value in
-both runs". The driver runs it on the step-2 and step-3 inputs when
-`CT_PUBMEM_INV=1`. Without the variable nothing changes.
+both runs". The driver runs it on the step-2 and step-3 inputs. To run
+without it, set `PUBMEM_INV = False` at the top of `vfct_find_bug.py`.
 
 - Cells come from the harness: every `public_in` requires of the entry point
   (`$load.iN, $M.k, ADDR, SIZE[, BYTES]`) gives one cell, or one per element.
@@ -365,7 +365,7 @@ shadow product checks every site.
 
 | Cause | Fix |
 |---|---|
-| 5.1 | **Applied (opt-in, `CT_PUBMEM_INV=1`):** candidate loop invariants that public memory cells stay equal across copies, see 5.1. Removes 11 of the 13 stock failing asserts (4.2). |
+| 5.1 | **Applied (on by default, `PUBMEM_INV` in `vfct_find_bug.py`):** candidate loop invariants that public memory cells stay equal across copies, see 5.1. Removes 11 of the 13 stock failing asserts (4.2). |
 | 5.2 | **Applied:** new `IfExpression` rule in bam-7 `dup_copy`, see 5.2. |
 
 The 5.1 candidates alone do not prove `EC_182`. The same havoc also loses
@@ -386,14 +386,12 @@ in the folder as a case and reads `../config.json`.
 cd $CT_ROOT/bech/libgcrypt/EC_182          # or EC_163, EC_182_noclamp
 ./compile.sh                               # optional: mul.ll is already built
 python3 $CT_ROOT/script/vfct_analysis/vfct_find_bug.py 2>&1 | tee run.log
-# with the public-memory candidates (4.2):
-CT_PUBMEM_INV=1 python3 $CT_ROOT/script/vfct_analysis/vfct_find_bug.py 2>&1 | tee run.log
 ```
 
 Or use the selective-inline pipeline the same way. Each run recreates
 `one_and_two_and_three/`. Map failing asserts to C lines by walking back from
 the line in the last `mul-shadowN.txt` to the nearest `{:sourceloc}` in
-`mul-shadow-N.bpl`. With `CT_PUBMEM_INV=1`, `mul-pubmem.txt` lists the cells
+`mul-shadow-N.bpl`. `mul-pubmem.txt` lists the cells
 and candidates, and `*.nopubinv.bpl` are the inputs without them.
 
 These folders are run outputs and are not committed (`.gitignore`); rerun the
