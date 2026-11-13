@@ -100,7 +100,31 @@ module Bpl
 
       #   dup
       # end
+      # x := (if c then a else b), i.e. an LLVM select.  The two runs may
+      # differ in x when they differ in c, or when they agree on c and differ
+      # in the chosen operand.  Renaming every variable (dup_copyitem) loses
+      # the first case and zeroes the literal in c.  One statement, so the
+      # bool product keeps its line alignment with the shadow product.
+      def ite_dup_copy(node)
+        ite = node.rhs[0]
+        conds = ite.condition.each.select do |e|
+          e.is_a?(StorageIdentifier) &&
+            !(e.declaration && (e.declaration.is_a?(ConstantDeclaration) ||
+                                e.declaration.parent.is_a?(QuantifiedExpression)))
+        end.map {|e| dup(e)}.uniq
+        cdup = conds.empty? ? "0" : conds.reduce {|acc, c| "$or.i1(#{acc}, #{c})"}
+        # copy reparses its text, so copy the statement, not the bare expression
+        branches = node.copy.rhs[0]
+        dup_copyitem(branches.then)
+        dup_copyitem(branches.else)
+        bpl("#{dup(node.lhs[0])} := $or.i1(#{cdup}, (if #{ite.condition} then #{branches.then} else #{branches.else}));")
+      end
+
       def dup_copy(node)
+        if node.is_a?(AssignStatement) && node.rhs.length == 1 &&
+           node.rhs[0].is_a?(IfExpression)
+          return ite_dup_copy(node)
+        end
         dup = node.copy
         isLoadStore = 0
         if dup.is_a?(AssignStatement)

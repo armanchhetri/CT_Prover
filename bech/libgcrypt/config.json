@@ -1,0 +1,6 @@
+{
+	"timelimit" : "3600",
+	"errorlimit" : "10",
+	"UNROLL" : "40",
+	"LOOPLIMIT" : "40"
+}

@@ -398,6 +398,9 @@ def one_and_two_and_three():
 
         
         t6 = productbpl(boogiefile, tmpboogiefile, AcceptTaint, ShadowProduct, SplitAssert, "one_and_two_and_three")
+        # 可选：为 public_in 内存单元加候选循环不变式 (public_mem_inv.py)
+        if os.environ.get("CT_PUBMEM_INV") == "1":
+            t6 = t6 + runcommand("python3 " + os.path.join(CT_ROOT, "script/vfct_analysis/public_mem_inv.py") + " . " + item, workdir = "one_and_two_and_three")
         totaltime = restime1 + restime2+bechtime
         islowtaintpass = 0
         if(getloc_and_taintres_info("one_and_two_and_three/"+outfile) == "0"):

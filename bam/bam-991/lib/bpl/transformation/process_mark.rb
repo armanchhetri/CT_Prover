@@ -220,6 +220,13 @@ module Bpl
               # stmt.insert_after(shadow_copy(stmt))
 
             when AssertStatement
+              # public memory cell candidate (public_mem_inv.py): proved in step 2,
+              # so assume it, the memory form of x := x.shadow; otherwise check again
+              if stmt.has_attribute?(:pubmem_invariant)
+                stmt.replace_with(bpl("assume #{stmt.expression};")) if markedflg != 1
+                markedflg = 0
+                next
+              end
               if markedflg != 1
                 if stmt.expression.respond_to?(:lhs)
                   if stmt.expression.lhs.name == "$nondet"
