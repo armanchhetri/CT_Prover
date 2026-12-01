@@ -1,0 +1,54 @@
+<section id="res-precision">
+<h2 class="t">Results: Where Precision Is Lost</h2>
+<div class="row" style="gap:56px">
+<div class="col" style="width:780px; gap:16px">
+<h3 class="h">Removing one contract part</h3>
+<table class="tb">
+<tr class="hd"><th style="width:50%">Removed</th><th style="width:50%">Effect</th></tr>
+<tr class="hl"><td class="bd">requires on parameters</td><td class="bd">P5_1: 47 failures, not 38</td></tr>
+<tr><td>requires on memory</td><td>+1 on 3 programs</td></tr>
+<tr><td class="dm">ensures (frames)</td><td class="dm">no change</td></tr>
+</table>
+<p class="tx">The <i>requires</i> carry the context.</p>
+</div>
+<div class="col f1" style="gap:16px">
+<h3 class="h">New programs, not used for tuning</h3>
+<table class="tb">
+<tr class="hd"><th style="width:44%">Program</th><th style="width:28%">Default</th><th style="width:28%">Budget 100</th></tr>
+<tr class="hl"><td class="bd">OpenSSL tls1_cbc</td><td class="bd">+3 alarms</td><td>same as stock</td></tr>
+<tr class="hl"><td class="bd">libsodium ChaCha20</td><td class="bd">+8 alarms</td><td>same as stock</td></tr>
+<tr><td>libsodium Poly1305</td><td>+11 alarms</td><td>same as stock</td></tr>
+<tr><td>libgcrypt (2)</td><td>+7 alarms</td><td>same as stock</td></tr>
+</table>
+<p class="tx">Stock proves tls1_cbc and ChaCha20 constant-time.</p>
+</div>
+</div>
+<div class="row" style="align-items:center; gap:20px">
+<div class="nd" style="width:280px; height:84px"><p class="tx">parameter <i>s</i></p></div>
+<x-connector class="cn" style="width:64px"></x-connector>
+<div class="nd" style="width:300px; height:84px"><p class="tx">pointer <i>s->s3</i></p></div>
+<x-connector class="cn" style="width:64px"></x-connector>
+<div class="ndg" style="width:360px; height:84px"><p class="tx"><i>s->s3->flags</i></p></div>
+<p class="tx" style="width:500px">A <i>requires</i> can name memory at a fixed offset from a parameter, not behind a second pointer.</p>
+</div>
+<aside>• Which part of the contract matters?
+• On the left, I remove one part at a time.
+• Without the requires on parameters, P5_1 gets 47 failures instead of 38.
+• Without the requires on memory cells, three AES and DES programs get one extra alarm each.
+• Removing the frames changes nothing.
+• So the requires are what carry the calling context into a contract.
+
+• On the right are new programs I did not use for tuning.
+• On five of them, the default setting gives extra alarms.
+• For tls1_cbc and ChaCha20 the stock tool proves the program constant-time, so these are false alarms.
+• This is a real weakness of my method.
+
+• The bottom row shows why, for tls1_cbc.
+• The assert reads s->s3->flags.
+• That field is public, but it sits behind a second pointer.
+• My requires can only name memory at a fixed offset from a parameter, so inside the contract this fact is unknown and the check fails.
+
+• An option I already had, the context budget, inlines the call path to the procedures with the most asserts, up to 100 copied bodies.
+• With it, all five give exactly the stock result, in 13 to 24 seconds.
+• But it is a size limit, not an analysis, so I count it as a limitation.</aside>
+</section>

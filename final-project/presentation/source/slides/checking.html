@@ -1,0 +1,43 @@
+<section id="checking">
+<h2 class="t">Background: Boogie Checks One Inlined Program</h2>
+<p class="lead" style="width:1600px">SMACK marks every procedure to be inlined. Boogie copies each callee into its caller and checks one formula for the whole program.</p>
+<div class="row" style="gap:120px; align-items:flex-start">
+<div class="col" style="gap:16px">
+<p class="sm">The program</p>
+<div style="position:relative; width:380px; height:400px">
+<div class="nd" style="position:absolute; left:90px; top:0px; width:200px; height:64px"><p class="tx">decrypt</p></div>
+<div class="nd" style="position:absolute; left:0px; top:168px; width:160px; height:64px"><p class="tx">A</p></div>
+<div class="nd" style="position:absolute; left:220px; top:168px; width:160px; height:64px"><p class="tx">B</p></div>
+<div class="nd" style="position:absolute; left:90px; top:336px; width:200px; height:64px"><p class="tx">C</p></div>
+<x-connector class="cn" x1="190" y1="64" x2="80" y2="168"></x-connector>
+<x-connector class="cn" x1="190" y1="64" x2="300" y2="168"></x-connector>
+<x-connector class="cn" x1="80" y1="232" x2="190" y2="336"></x-connector>
+<x-connector class="cn" x1="300" y1="232" x2="190" y2="336"></x-connector>
+</div>
+</div>
+<div class="col" style="gap:16px">
+<p class="sm">What Boogie checks</p>
+<div class="nd" style="width:440px; gap:14px; padding:16px">
+<p class="tx">decrypt</p>
+<div class="ndg" style="gap:10px; padding:14px"><p class="tx">copy of A</p><div class="nd" style="padding:8px"><p class="tx">copy of C</p></div></div>
+<div class="ndg" style="gap:10px; padding:14px"><p class="tx">copy of B</p><div class="nd" style="padding:8px"><p class="tx">copy of C</p></div></div>
+</div>
+</div>
+<div class="col f1" style="gap:20px; padding-top:48px">
+<p class="tx">Copies multiply along call chains.</p>
+<p class="tx">Mbed TLS RSA decrypt has <b>79</b> procedures. Boogie sees <b>19,258</b> copied bodies in one formula.</p>
+</div>
+</div>
+<aside>• One more detail about how Boogie is used, because this is where the problem comes from.
+
+• SMACK marks every procedure “inline”.
+• So Boogie does not check A, B and C separately.
+• It copies C into A, and C again into B, then copies A and B into decrypt, and checks one big formula for the whole program.
+
+• In this small picture that is fine.
+• But copies multiply along call chains.
+• Mbed TLS RSA decryption has 79 procedures, and after inlining Boogie sees more than nineteen thousand copied bodies in one formula.
+
+• (If asked: A2 reported 21,267 from an older counter on an older file.
+• 19,258 is the count from my tool on the current input.)</aside>
+</section>

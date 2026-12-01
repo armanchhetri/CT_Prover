@@ -1,0 +1,20 @@
+<section id="b-vacuity">
+<h2 class="t">Backup: Is the Fast Result Vacuous?</h2>
+<p class="lead" style="width:1560px">A contract could in principle make an obligation unreachable, and then Boogie would “prove” it for free. Checks on P5_1:</p>
+<div class="col" style="gap:22px; width:1560px">
+<div class="item"><p class="n">1</p><p class="tx">The last Boogie run of each step has no <i>free</i> clause, no <i>assume false</i> and no time-out, and every added requires or ensures is checked in it.</p></div>
+<div class="item"><p class="n">2</p><p class="tx">Each obligation <i>assert ($nondet ==> e)</i> was replaced by <i>assert ($nondet ==> false)</i> in the last program of each step. All 501 (step 2) and all 53 (step 3) fail, so every obligation is reachable under the contracts.</p></div>
+<div class="item"><p class="n">3</p><p class="tx">On libgcrypt, an <i>assert false</i> at the end of the entry point and inside a loop body fails in every final program, so the public-memory candidates do not make the programs vacuous either.</p></div>
+<div class="item"><p class="n">4</p><p class="tx">Where the speed comes from: 193 inlined bodies and 73 contracts, each verified on its own, against one entry with 19,258 inlined bodies.</p></div>
+</div>
+<aside>• A natural question is: is the result fast because something is cut off?
+• If a contract made an obligation unreachable, Boogie would prove it trivially.
+
+• I checked this.
+• There are no free clauses and no assume false in the final programs.
+• And I replaced every obligation with assert false.
+• If an obligation were unreachable, assert false would pass there.
+• All of them fail, so all of them are reachable.
+
+• The speed comes from size: about two hundred inlined bodies plus seventy-three small checks, against one check with nineteen thousand copies.</aside>
+</section>

@@ -1,0 +1,37 @@
+<section id="pipeline">
+<h2 class="t">Background: What CT-Prover Runs</h2>
+<div class="row" style="gap:56px">
+<div class="col" style="width:900px; gap:14px">
+<p class="code"><span class="cm"># step 1: taint analysis on LLVM IR</span><br>svf-ex decrypt.ll<br>phasar-llvm -D ifds-taint decrypt-k.ll<br><br><span class="cm"># translate to a Boogie program</span><br>smack decrypt-t.ll -bpl decrypt.bpl<br><br><span class="cm"># step 2: taint-bit product, then verify</span><br>bam --shadowing decrypt.bpl -o decrypt-bool-0.bpl<br>boogie decrypt-bool-0.bpl<br>SecondAnalysis.py <span class="cm"># drop unproved invariants</span><br>boogie decrypt-bool-1.bpl <span class="cm"># until nothing changes</span><br><br><span class="cm"># step 3: two-copy product of what still fails</span><br>bam --process_mark ... -o decrypt-shadow-0.bpl<br>boogie decrypt-shadow-0.bpl <span class="cm"># same loop</span></p>
+</div>
+<div class="col f1" style="gap:22px">
+<div class="gl"><h3 class="hs">SVF, Phasar</h3><p class="tx">Pointer analysis and the step-1 taint analysis.</p></div>
+<div class="gl"><h3 class="hs">SMACK</h3><p class="tx">Translates LLVM IR into a program for Boogie.</p></div>
+<div class="gl"><h3 class="hs">BAM</h3><p class="tx">Builds the product program and puts an <i>assert</i> at every source left open.</p></div>
+<div class="gl"><h3 class="hs">Boogie</h3><p class="tx">A program verifier. It turns the program and its asserts into one logical formula and asks the SMT solver Z3 whether any assert can fail.</p></div>
+<div class="gl"><h3 class="hs">The loop</h3><p class="tx">Guessed loop invariants that Boogie cannot prove are removed, and Boogie runs again.</p></div>
+</div>
+</div>
+<aside>• This is what CT-Prover actually runs.
+• The driver prints these commands, and I shortened them.
+
+• Step 1 is the taint analysis.
+• SVF computes pointer information, and Phasar runs the taint analysis on the LLVM code.
+
+• If something is still tainted, SMACK translates the program into Boogie’s language.
+
+• Boogie is the verifier that does all the hard work in steps 2 and 3.
+• You give it a program with assert statements.
+• It turns the whole program into one logical formula and asks the SMT solver Z3: can any of these asserts fail?
+• It answers for each assert.
+
+• BAM is the tool that builds the product programs.
+• For step 2 it adds a taint bit to every variable and puts an assert at every source: “this bit must be zero”.
+• Then Boogie checks it.
+• CT-Prover also guesses loop invariants.
+• The ones Boogie cannot prove are removed, and Boogie runs again, until nothing changes.
+
+• For step 3, BAM keeps only the sources that failed in step 2, builds the two-copy product, and the same Boogie loop runs again.
+
+• I will come back to these commands when I show what I added.</aside>
+</section>

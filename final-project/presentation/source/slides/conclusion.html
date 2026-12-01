@@ -1,0 +1,25 @@
+<section id="conclusion">
+<h2 class="t">Conclusion</h2>
+<div class="col" style="gap:30px; width:1500px">
+<div class="item"><p class="n">1</p><p class="lead">Inlining every procedure is why four RSA programs of Table 3 time out.</p></div>
+<div class="item"><p class="n">2</p><p class="lead">With selective inlining all four finish, and on the other 11 the alarms stay the same except one.</p></div>
+<div class="item"><p class="n">3</p><p class="lead">Large programs become much cheaper. Small ones cost a few seconds more.</p></div>
+<div class="item"><p class="n">4</p><p class="lead">A soundness bug in step 2 is fixed, and a missed libgcrypt leak is now reported.</p></div>
+<div class="item"><p class="n">5</p><p class="lead">Open: context behind pointers, and proving that remaining alarms are real leaks.</p></div>
+</div>
+<aside>• To conclude.
+
+• The reason four RSA programs time out in CT-Prover is that every procedure is inlined.
+
+• With selective inlining, all four finish, and on the eleven that already worked the answers stay the same, with one small exception.
+
+• Large programs become much cheaper.
+• Small programs cost a few seconds more.
+
+• Along the way I fixed a soundness bug in step 2, which brings back a real leak in libgcrypt.
+
+• What remains open is memory behind pointers, and proving that the remaining alarms are real leaks.
+
+• Thank you.
+• I am happy to take questions.</aside>
+</section>

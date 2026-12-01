@@ -1,0 +1,47 @@
+<section id="intro-ct">
+<h2 class="t">Introduction: Constant-Time Security</h2>
+<div class="col" style="gap:20px">
+<div class="row" style="align-items:center; gap:20px">
+<div class="nd" style="width:400px; height:96px"><p class="tx">Run 1: public input <i>L</i>, secret <i>H</i>₁</p></div>
+<x-connector class="cn" style="width:72px"></x-connector>
+<div class="ndg" style="width:300px; height:96px"><p class="tx">Program <i>P</i></p></div>
+<x-connector class="cn" style="width:72px"></x-connector>
+<div class="nd" style="width:640px; height:96px"><p class="tx">Observations O(ρ₁): branch and loop conditions, load and store indices</p></div>
+</div>
+<div class="row" style="align-items:center; gap:20px">
+<div class="nd" style="width:400px; height:96px"><p class="tx">Run 2: public input <i>L</i>, secret <i>H</i>₂</p></div>
+<x-connector class="cn" style="width:72px"></x-connector>
+<div class="ndg" style="width:300px; height:96px"><p class="tx">Program <i>P</i></p></div>
+<x-connector class="cn" style="width:72px"></x-connector>
+<div class="nd" style="width:640px; height:96px"><p class="tx">Observations O(ρ₂)</p></div>
+</div>
+<p class="tx"><i>P</i> is constant-time secure if, for every pair of runs with the same public inputs, O(ρ₁) = O(ρ₂) (paper, Definition 2.2).</p>
+</div>
+<div class="row" style="gap:40px">
+<div class="col f1">
+<h3 class="h">Leakage model (paper, Definition 2.1)</h3>
+<p class="tx">The adversary observes the value of a branch condition, a loop condition, and the index of every load and store. Each such pair (label ℓ, variable <i>x</i>) is a <b>potential side-channel source</b>.</p>
+<p class="tx">A source leaks only if <i>x</i> depends on the secret. The verifier must decide this for every source.</p>
+</div>
+<div class="col f1">
+<h3 class="h">Example from the paper (Fig. 9, BearSSL)</h3>
+<p class="code"><span class="kw">uint32_t</span> br_rsa_i15_private(<span class="kw">const</span> br_rsa_private_key *sk) {<br>&#160;&#160;<span class="kw">const unsigned char</span> *p = sk->p;<br>&#160;&#160;size_t plen = sk->plen;<br>&#160;&#160;<span class="kw">while</span> (plen > 0 && *p == 0) { p++; plen--; }</p>
+<p class="tx">The loop condition <i>*p == 0</i> reads the secret prime, so the number of iterations leaks its number of leading zeros.</p>
+</div>
+</div>
+<aside>• Here is the formal idea, again from the paper.
+
+• Take two runs of the program.
+• Both get the same public input L, but different secrets H1 and H2.
+• During each run the attacker sees a sequence of observations: the value of every branch condition, every loop condition, and the address of every memory load and store.
+• The program is constant-time secure if the two sequences are always equal.
+
+• Every branch, loop and memory access in the program is a potential side-channel source.
+• Most of them are harmless, because they only depend on public data.
+• The job of the verifier is to decide, for each source, whether it can depend on the secret.
+
+• The example at the bottom right is from the paper.
+• BearSSL skips leading zero bytes of the secret prime in a while loop.
+• The loop condition reads the secret, so the number of loop iterations tells the attacker how many leading zeros the prime has.
+• CT-Prover found this one, and BearSSL confirmed it.</aside>
+</section>

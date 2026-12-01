@@ -1,0 +1,47 @@
+<section id="intro-attacks">
+<h2 class="t">Introduction: Timing Side-Channel Attacks</h2>
+<p class="lead" style="width:1560px">Timing side-channel attacks exploit secret-dependent execution time to fully or partially recover secrets of cryptographic implementations, even remotely. They remain a live threat more than 25 years after their discovery.</p>
+<div class="row">
+<div class="box f1">
+<h3 class="h">Lucky 13</h3>
+<p class="tx">Remotely recovers plaintext from CBC-mode encryption in TLS and DTLS. The cause is an unbalanced branching statement.</p>
+</div>
+<div class="box f1">
+<h3 class="h">Brumley and Boneh</h3>
+<p class="tx">Remote private key recovery against the sliding window exponentiation of RSA decryption in OpenSSL.</p>
+</div>
+<div class="box f1">
+<h3 class="h">Lucky microseconds</h3>
+<p class="tx">A variant of Lucky 13 that fully recovers plaintext from s2n-tls, even though two protections against Lucky 13 were in place.</p>
+</div>
+</div>
+<div class="row">
+<div class="col f1">
+<h3 class="h">Two software countermeasures</h3>
+<p class="tx"><b>Constant-time programming:</b> control flow and memory-access patterns must not depend on secrets.</p>
+<p class="tx"><b>Time balancing:</b> secrets may change the execution time only by a negligible amount.</p>
+<p class="tx">Both are used in NaCl, BearSSL, Mbed TLS, s2n-tls and OpenSSL.</p>
+</div>
+<div class="col f1">
+<h3 class="h">Why tools are needed</h3>
+<p class="tx">Writing constant-time code needs low-level and compiler knowledge, and its correctness is a property of <b>pairs of executions</b>, so it is hard to reason about by hand.</p>
+<p class="tx">CT-Prover, and this project, focus on the constant-time discipline.</p>
+</div>
+</div>
+<aside>• Cryptographic code must not only compute the right result.
+• It must also take the same time no matter what the secret key is.
+• If the time depends on the secret, an attacker who only measures time can learn the key.
+
+• These attacks are real.
+• Lucky 13 recovered TLS plaintext because of one unbalanced branch.
+• Brumley and Boneh recovered RSA private keys from OpenSSL over the network, because the sliding window exponentiation branches on key bits.
+• And Lucky microseconds broke s2n-tls even after two fixes for Lucky 13.
+
+• The common defense is constant-time programming.
+• The rule is simple to state.
+• Branches, loop conditions and memory addresses must not depend on secrets.
+• But it is hard to check by hand, because it is a property of two runs of the program, not one run.
+• That is why we need automatic tools, and CT-Prover is one of them.
+
+• All of this is taken from the introduction of the CT-Prover paper.</aside>
+</section>

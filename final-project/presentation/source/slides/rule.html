@@ -1,0 +1,43 @@
+<section id="rule">
+<h2 class="t">Method: Which Procedures Stay Inlined</h2>
+<div class="row" style="gap:72px">
+<div class="col" style="width:780px; gap:30px">
+<div class="item"><p class="n">1</p><div class="gl"><h3 class="hs">What each procedure writes</h3><p class="tx">The memory it can change through its parameters.</p></div></div>
+<div class="item"><p class="n">2</p><div class="gl"><h3 class="hs">What the asserts need</h3><p class="tx">Go backward from every assert and collect the values and memory it reads.</p></div></div>
+<div class="item"><p class="n">3</p><div class="gl"><h3 class="hs">Decide</h3><p class="tx">A procedure stays inlined if it writes something an assert needs. Every other procedure becomes a contract.</p></div></div>
+</div>
+<div style="position:relative; width:800px; height:560px">
+<div class="nd" style="position:absolute; left:190px; top:0px; width:420px; height:120px"><p class="tx">decrypt<br>assert: branch on <i>x</i> is public</p></div>
+<div class="nd" style="position:absolute; left:0px; top:340px; width:360px; height:200px"><p class="tx">f fills buffer <i>x</i><br><br><b>inlined</b><br>copied into decrypt</p></div>
+<div class="ndg" style="position:absolute; left:440px; top:340px; width:360px; height:200px"><p class="tx">g writes only buffer <i>y</i><br><br><b>contract</b><br>checked once, on its own</p></div>
+<x-connector class="cn" x1="400" y1="120" x2="400" y2="230" head="none"></x-connector>
+<x-connector class="cn" x1="400" y1="230" x2="180" y2="230" head="none"></x-connector>
+<x-connector class="cn" x1="180" y1="230" x2="180" y2="340"></x-connector>
+<x-connector class="cn" x1="400" y1="230" x2="620" y2="230" head="none"></x-connector>
+<x-connector class="cn" x1="620" y1="230" x2="620" y2="340"></x-connector>
+<p class="sm" style="position:absolute; left:0px; top:258px; width:164px">x is needed</p>
+<p class="sm" style="position:absolute; left:636px; top:258px; width:164px">y is not</p>
+</div>
+</div>
+<aside>• Here is the rule.
+• It is the apply.py step from the previous slide.
+
+• First, for each procedure, I compute what memory it can change.
+• For example, “f fills the buffer its first parameter points to”.
+
+• Second, I start from every assert and go backward.
+• The assert reads some values.
+• They come from assignments, from memory, from calls.
+• I collect everything the asserts depend on.
+
+• Third, I decide.
+• Look at the picture.
+• decrypt has an assert that checks a branch on x.
+• f fills x.
+• If f were not inlined, Boogie would forget what f wrote into x, and the assert would fail for no reason.
+• So f stays inlined and is copied into decrypt as before.
+• g only writes y, and no assert needs y.
+• So g becomes a contract, and Boogie checks it once, on its own, instead of copying it into every caller.
+
+• I repeat this until nothing changes, because inlining one procedure can make more things needed.</aside>
+</section>

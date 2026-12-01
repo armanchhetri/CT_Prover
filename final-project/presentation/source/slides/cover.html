@@ -1,0 +1,17 @@
+<section id="cover" style="justify-content:center; gap:40px">
+<h1 class="cover-t">Selective Inlining for Constant-Time Verification</h1>
+<p class="sub" style="width:1400px">Checking CT-Prover’s product programs one procedure at a time, so that large cryptographic programs finish</p>
+<div class="col" style="gap:10px">
+<p class="tx">Baseline: L. Cai, F. Song, T. Chen. Towards Efficient Verification of Constant-Time Cryptographic Implementations. Proc. ACM Softw. Eng. 1 (FSE), Article 46, 2024.</p>
+<p class="tx">Artifact: github.com/S3L-official/CT_Prover, commit 0629dda</p>
+</div>
+<p class="by">Arman Chhetri · CSEC 759 Advanced Software Security Analysis · Final Project, Fall 2026</p>
+<aside>• Hello everyone.
+• My project builds on CT-Prover, a constant-time verifier published at FSE 2024 by Cai, Song and Chen.
+
+• In one sentence: CT-Prover checks its programs as one big program where every function is copied into its caller.
+• On large RSA code this never finishes.
+• I changed it so that most functions are checked once, on their own, behind a contract, and only the functions that the security checks really need are copied.
+
+• I will first explain the problem of timing side channels, then how CT-Prover works, then my method, and then the results, including the cases where my method loses precision.</aside>
+</section>

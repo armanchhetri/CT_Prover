@@ -1,0 +1,40 @@
+<section id="ex-p51">
+<h2 class="t">Example: Mbed TLS RSA Decrypt (P5_1)</h2>
+<div class="row" style="gap:56px">
+<div class="col" style="width:820px; gap:16px">
+<p class="code">ei = (E->p[nblimbs] >> bufsize) & 1;<br><br><span class="kw">if</span>( ei == 0 && state == 1 ) &#160;<span class="cm">// bignum.c:1793</span><br>{<br>&#160;&#160;&#160;&#160;mpi_select( &WW, W, ... );<br>&#160;&#160;&#160;&#160;mpi_montmul( &W[x_index], &WW, ... );<br>&#160;&#160;&#160;&#160;<span class="kw">continue</span>;<br>}</p>
+<p class="tx"><i>E</i> is the secret exponent. The branch depends on its bits, as in the Brumley and Boneh attack.</p>
+<p class="tx">A2 replay: two keys that differ in one bit take this branch 128 and 123 times.</p>
+</div>
+<div class="col f1" style="gap:20px">
+<table class="tb">
+<tr class="hd"><th style="width:40%"></th><th style="width:30%">Stock</th><th style="width:30%">Selective</th></tr>
+<tr><td>Inlined procedures</td><td>all 79</td><td>6</td></tr>
+<tr><td>Contracts</td><td>0</td><td>73</td></tr>
+<tr class="hl"><td class="bd">Copied bodies</td><td class="bd">19,258</td><td class="bd">193</td></tr>
+<tr class="hl"><td class="bd">Steps 2 and 3</td><td class="bd">no result in 6 h</td><td class="bd">199 s</td></tr>
+<tr><td>Alarms</td><td></td><td>42, incl. 1793</td></tr>
+</table>
+<p class="tx">The exponentiation routine holds 154 of the 501 asserts. It becomes a contract that requires its four parameters to be public.</p>
+</div>
+</div>
+<aside>• Now the worked example, P5_1, Mbed TLS RSA decryption.
+
+• On the left is the code.
+• This is sliding-window exponentiation.
+• ei is a bit of the secret exponent, and line 1793 branches on it.
+• This is the same pattern Brumley and Boneh attacked in OpenSSL.
+• In A2 I confirmed the leak by running the real code: two keys that differ in one secret bit take this branch 128 times and 123 times.
+
+• On the right is what my tool does.
+• The stock tool inlines all 79 procedures, which gives more than nineteen thousand copies, and Boogie never finishes.
+• My rule keeps 6 inlined and turns 73 into contracts.
+• The exponentiation routine, which holds 154 of the 501 asserts, becomes a contract that requires its four parameters to be public, and its asserts, including line 1793, are checked once inside it.
+
+• Steps 2 and 3 together take 199 seconds and about 200 megabytes.
+• 42 locations are reported, and the known leak at 1793 is one of them.
+• This is the first time step 3 has run on this program.
+
+• (If asked: this starts from the authors’ SMACK output, because Phasar finds no taint on P5_1 in our environment, and uses the option --no-local-demand.
+• See the backup slide.)</aside>
+</section>

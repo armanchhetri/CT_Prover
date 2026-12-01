@@ -1,0 +1,33 @@
+<section id="res-table3">
+<h2 class="t">Results: The 15 Table 3 Programs</h2>
+<table class="tb" style="font-size:32px">
+<tr class="hd"><th style="width:36%">Program</th><th style="width:22%">Stock</th><th style="width:18%">Selective</th><th style="width:24%">Alarms</th></tr>
+<tr><td class="dm">10 small AES and DES programs</td><td class="dm">20–67 s</td><td class="dm">21–85 s</td><td class="dm">same</td></tr>
+<tr class="hl"><td class="bd">P6_27 BearSSL RSA decrypt</td><td class="bd">6647 s, 926 MB</td><td class="bd">41 s, 122 MB</td><td class="bd">1 extra in step 3</td></tr>
+<tr class="hl"><td class="bd">P6_5 BearSSL RSA decrypt</td><td class="bd">killed at 6 h</td><td class="bd">3316 s</td><td class="bd">same as step 2</td></tr>
+<tr class="hl"><td class="bd">P6_16 BearSSL RSA sign</td><td class="bd">killed at 6 h</td><td class="bd">2943 s</td><td class="bd">same as step 2</td></tr>
+<tr class="hl"><td class="bd">P6_19 BearSSL RSA sign</td><td class="bd">killed at 6 h</td><td class="bd">4036 s</td><td class="bd">same as step 2</td></tr>
+<tr class="hl"><td class="bd">P5_1 Mbed TLS RSA decrypt</td><td class="bd">no result</td><td class="bd">199 s</td><td class="bd">42, incl. 1793</td></tr>
+</table>
+<aside>• This is the main result on the paper’s Table 3.
+• The gray row groups the ten small AES and DES programs.
+• They are not the interesting part, so I put them in one line: both versions take between twenty seconds and about a minute, and the alarm sets are identical.
+• P5_11 is in this group.
+• It is the one where selective is slowest, 85 against 38 seconds.
+
+• The highlighted rows are the RSA programs.
+
+• P6_27: the stock tool needed almost two hours in this run, selective needed 41 seconds and an eighth of the memory.
+• In fairness, without the public-memory invariants stock P6_27 took 528 seconds, so part of this gap comes from the new invariants making stock step 3 slower.
+• Selective reports one extra location in step 3, i32_reduce.c line 50.
+• That is a small precision cost.
+
+• P6_5, P6_16 and P6_19 now finish in about an hour, where the stock tool is killed after six hours.
+• Their step-2 alarms are exactly the stock step-2 alarms, 71, 72 and 70.
+• Step 3 finishes, but it reports the same set as step 2, so it does not clear anything extra.
+• I come back to this in the limitations.
+
+• P5_1 finishes in 199 seconds, with the known leak at line 1793 among the 42 locations.
+
+• So: all fifteen finish, and where we can compare, the answers are the same except one location.</aside>
+</section>
