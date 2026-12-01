@@ -55,7 +55,7 @@ The project also contains two fixes to the baseline:
 | `bech/toy/` | A small RSA program on which every CT-Prover step fires; `RSA/run.log` and `RSA/run-selective-inline.log` show the commands. |
 | `final-project/results/` | Final evaluation: scripts, `RESULTS.md`, `results.csv`, `results.json`, `table_selective.txt`. |
 | `final-project/report/` | Report source (`report.tex`, `make` rebuilds the PDF and the chart). |
-| `final-project/presentation/` | Slides (`slides.pdf`), speaker notes, and the slide sources (`source/`, HTML; `build_pdf.py` renders them). |
+| `final-project/presentation/` | Slides of the talk (`slides.pdf`) and speaker notes (`speaker-notes.md`). |
 | `reproduce/`, `TABLE3_RESULTS.md`, `SINGLE_CASE.md` | Build instructions and the reproduction of the paper's Table 3 that serves as the baseline. |
 
 ## Install
