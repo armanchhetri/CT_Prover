@@ -13,8 +13,7 @@ inlined or whether Boogie verifies it once, on its own, against a contract. No
 assertion is removed, so a wrong decision can only add alarms.
 
 The report is [`report/report.pdf`](report/report.pdf). The talk slides are
-[`presentation/slides.pdf`](presentation/slides.pdf), with
-[`presentation/speaker-notes.md`](presentation/speaker-notes.md).
+[`presentation/slides.pdf`](presentation/slides.pdf).
 
 ## Main results
 
@@ -55,7 +54,7 @@ The project also contains two fixes to the baseline:
 | `bech/toy/` | A small RSA program on which every CT-Prover step fires; `RSA/run.log` and `RSA/run-selective-inline.log` show the commands. |
 | `final-project/results/` | Final evaluation: scripts, `RESULTS.md`, `results.csv`, `results.json`, `table_selective.txt`. |
 | `final-project/report/` | Report source (`report.tex`, `make` rebuilds the PDF and the chart). |
-| `final-project/presentation/` | Slides of the talk (`slides.pdf`) and speaker notes (`speaker-notes.md`). |
+| `final-project/presentation/` | Slides of the talk (`slides.pdf`). |
 | `reproduce/`, `TABLE3_RESULTS.md`, `SINGLE_CASE.md` | Build instructions and the reproduction of the paper's Table 3 that serves as the baseline. |
 
 ## Install
