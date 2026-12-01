@@ -1,0 +1,5 @@
+sib tls1_cbc.remove_padding OpenSSL/tls1_cbc remove_padding
+sib ChaCha20.crypto_stream_chacha20 libsodium/ChaCha20 crypto_stream_chacha20
+sib Poly1305.crypto_onetimeauth_poly1305_donna libsodium/Poly1305 crypto_onetimeauth_poly1305_donna
+sib gcry_EC_163 libgcrypt/EC_163 mul
+sib gcry_EC_182 libgcrypt/EC_182 mul

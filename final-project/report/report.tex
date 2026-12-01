@@ -1,0 +1,390 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[margin=0.8in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{times}
+\usepackage{booktabs}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{caption}
+
+\setlist{nosep,leftmargin=1.3em}
+\titlespacing*{\section}{0pt}{0.9em}{0.3em}
+\titlespacing*{\subsection}{0pt}{0.6em}{0.2em}
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}
+\captionsetup{font=small,labelfont=bf}
+
+\definecolor{added}{HTML}{2F5D8A}
+\lstset{basicstyle=\ttfamily\small,columns=fullflexible,keepspaces=true,
+  escapeinside={(*}{*)},frame=none,xleftmargin=1em,aboveskip=0.4em,belowskip=0.4em}
+
+\newcommand{\cmd}[1]{\texttt{#1}}
+\newcommand{\pathref}[1]{\path{#1}}
+\newcommand{\hl}[1]{\textbf{#1}}
+
+\title{\vspace{-1.8em}Selective Inlining for Constant-Time Verification\\
+\large Scaling the final check of CT-Prover by verifying procedures against contracts}
+\author{Arman Chhetri\\ CSEC 759 Final Project, Fall 2026}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+\vspace{-1.2em}
+
+\begin{abstract}
+\noindent CT-Prover (FSE 2024) verifies that cryptographic code is constant-time in three steps: a lightweight taint analysis, a precise taint analysis, and self-composition. Steps 2 and 3 are checked by the Boogie verifier on one program in which every procedure is inlined. On four RSA programs of the paper's Table~3 this program becomes too large, and the tool gives no answer in six hours. This project adds a step before every Boogie call that decides, for each procedure, whether it stays inlined or is verified once on its own against a contract. The decision comes from a backward dependence analysis of the assertions that encode the constant-time property. No assertion is removed, so a wrong decision can only add alarms. With this step all 15 Table~3 programs finish. On Mbed TLS RSA decryption the inlined program shrinks from 19{,}258 to 193 procedure bodies, steps 2 and 3 finish in 199\,s for the first time, and a leak confirmed by a native replay is reported. On the 11 programs where the stock tool finishes, the alarm sets are identical except for one location. The cost is precision on programs whose assertions depend on memory reached through more than one pointer: five of seven new programs get extra alarms unless the inlining budget option is used. Along the way I found and fixed a soundness bug in step~2 that hid a real leak in libgcrypt 1.6.3, and added loop invariants for public memory that remove 11 of 13 false alarms on that benchmark.
+\end{abstract}
+
+\section{Introduction}
+
+Timing side-channel attacks use secret-dependent execution time to recover secrets of cryptographic implementations, often remotely. Brumley and Boneh recovered RSA private keys from OpenSSL over a network because its sliding-window exponentiation branches on key bits~\cite{brumley03}. Lucky~13 recovered TLS plaintext because of one unbalanced branch in CBC padding checks~\cite{lucky13}, and Lucky Microseconds broke s2n-tls although two countermeasures against Lucky~13 were in place~\cite{luckymicro}. The usual software defence is \emph{constant-time programming}: branch conditions, loop conditions and memory addresses must not depend on secrets. The discipline is hard to follow by hand, because it is a property of pairs of executions, and compilers can break it. Tools that check it automatically are therefore needed.
+
+CT-Prover~\cite{ctprover} is a recent verifier for this property. It combines a cheap taint analysis with a precise but expensive self-composition check, and its evaluation uses 87 real-world implementations from cryptographic, SSL/TLS and fixed-point libraries. The paper reports that four RSA programs time out after six hours, both for CT-Prover and for ct-verif. My reproduction in Assignment~1 matched the other 11 rows of Table~3 within about 12\,\% and also timed out on these four. Assignment~2 traced the time-outs to the size of the program Boogie checks: every procedure is inlined, and copies multiply along call chains.
+
+This project changes how the expensive check is run, without changing what is checked. Before each Boogie call of steps 2 and 3, a new step decides which procedures must stay inlined so that the assertions keep the context they need. All other procedures are given a contract and verified once. The contributions are:
+\begin{enumerate}
+\item \textbf{Selective inlining} (Section~\ref{sec:method}). A dependence analysis of the constant-time assertions that chooses the inlined procedures, contracts for the others, and an extension of CT-Prover's invariant loop that drops contract clauses Boogie cannot prove. It is switched on by one driver flag, \cmd{--selinline}.
+\item \textbf{A soundness fix in step 2} (Section~\ref{sec:select}). The product construction gave a conditional expression \cmd{c ? a : b} a taint bit of 0 even when \cmd{c} is secret. A real leak in libgcrypt 1.6.3 was missed because of this. With the fix it is reported.
+\item \textbf{Public-memory loop invariants} (Section~\ref{sec:pubmem}). Candidate invariants stating that public memory is equal in both runs. They remove 11 of 13 false alarms on the libgcrypt benchmark.
+\item \textbf{An evaluation} on the 15 Table~3 programs, 10 further programs of the CT-Prover dataset and a new libgcrypt benchmark (Section~\ref{sec:eval}), including the cases where the method loses precision.
+\end{enumerate}
+
+\section{Background}
+\label{sec:background}
+
+\subsection{Constant-time security}
+
+The paper's leakage model (Definitions 2.1 and 2.2 of~\cite{ctprover}) lets the adversary observe the value of every branch condition and loop condition and the index of every load and store. Each such program point is a potential \emph{side-channel source}. A program $P$ is constant-time secure if, for every two runs with the same public input $L$ and secrets $H_1$ and $H_2$, the two sequences of observations are equal. A source leaks only if its value depends on the secret, so a verifier must decide this for every source. Figure~9 of the paper shows a typical leak found in BearSSL: \cmd{while (plen > 0 \&\& *p == 0)} skips the leading zero bytes of the secret prime, so the number of iterations reveals them.
+
+\subsection{CT-Prover}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.86\linewidth]{fig/ctprover-overview.png}
+\caption{Overview of CT-Prover, Figure~5 of~\cite{ctprover}. Each step only examines the sources the previous step could not resolve.}
+\label{fig:overview}
+\end{figure}
+
+CT-Prover (Figure~\ref{fig:overview}) works on LLVM IR in three steps. Step~1 runs an IFDS taint analysis (SVF for pointer information, Phasar for the taint analysis). Every source the secret cannot reach is safe, and on most constant-time libraries this step proves everything. If tainted sources remain, SMACK translates the program into Boogie's intermediate language. Step~2 is a precise taint analysis: the BAM tool adds a taint bit (a \cmd{.dup} variable) to every variable and an assertion \cmd{assert (\$nondet ==> x.dup == 0)} at every remaining source. Step~3 is taint-directed self-composition: BAM builds a two-copy product only for the sources that failed in step~2 and asserts \cmd{x == x.shadow} there. Boogie~\cite{boogie} checks each product. It turns the program and its assertions into one verification condition and asks the SMT solver Z3 whether any assertion can fail. CT-Prover guesses candidate loop invariants and removes those Boogie cannot prove, then runs Boogie again until nothing changes, in the style of Houdini~\cite{houdini}. The commands the driver \cmd{vfct\_find\_bug.py} runs are, shortened:
+\begin{lstlisting}
+svf-ex decrypt.ll;  phasar-llvm -D ifds-taint decrypt-k.ll     # step 1
+smack decrypt-t.ll -bpl decrypt.bpl
+bam --shadowing decrypt.bpl -o decrypt-bool-0.bpl               # step 2 product
+boogie decrypt-bool-0.bpl;  SecondAnalysis.py;  boogie decrypt-bool-1.bpl ...
+bam --process_mark ... -o decrypt-shadow-0.bpl                  # step 3 product
+boogie decrypt-shadow-0.bpl ...
+\end{lstlisting}
+
+\subsection{Why the baseline stops}
+
+SMACK marks every procedure \cmd{\{:inline 1\}}, so Boogie copies each callee into every caller and checks the entry procedure as one formula. Copies multiply along call chains. Mbed TLS RSA decryption (P5\_1) has 79 procedures, and after inlining Boogie sees 19{,}258 procedure bodies. Table~\ref{tab:problem} lists the four programs without a result. P5\_1 never finishes the first Boogie call of step~2. The three BearSSL programs finish step~2, but one step-3 round takes up to 1.5 hours and 13 to 15 rounds are needed. In Assignment~2, de-inlining 76 procedures of P5\_1 by hand let step~2 finish in 10\,s, but with extra alarms. This led to the research question of the project: \emph{can we choose automatically what to inline, verify the rest once, stay sound, and keep the stock answers where the stock tool finishes?}
+
+\begin{table}[t]\centering\small
+\begin{tabular}{@{}llll@{}}\toprule
+Program & Library, function & Paper (step 2 : step 3) & Our stock run, 6\,h cap \\\midrule
+P5\_1 & Mbed TLS, RSA decrypt & TO : TO & step 2 never finishes \\
+P6\_5 & BearSSL, RSA i15 decrypt & 984\,s : TO & step 3 killed at 6\,h \\
+P6\_16 & BearSSL, RSA i15 PKCS\#1 sign & 2562\,s : TO & step 3 killed at 6\,h \\
+P6\_19 & BearSSL, RSA i31 PKCS\#1 sign & 3516\,s : TO & step 3 killed at 6\,h \\\bottomrule
+\end{tabular}
+\caption{The four Table~3 programs where the baseline gives no answer.}
+\label{tab:problem}
+\end{table}
+
+\section{Selective Inlining}
+\label{sec:method}
+
+\subsection{Where it runs}
+
+The new step, \cmd{apply.py}, rewrites each product program in place before its first Boogie call. The round loop (\cmd{rounds.py}, replacing \cmd{SecondAnalysis.py}) additionally drops contract clauses Boogie cannot prove. Without the flag the driver runs the stock commands. The changed command sequence is (additions in blue):
+\begin{lstlisting}
+bam --shadowing decrypt.bpl -o decrypt-bool-0.bpl
+(*\color{added}\bfseries apply.py decrypt-bool-0.bpl*)        # choose what to inline, add contracts
+boogie decrypt-bool-0.bpl;  (*\color{added}\bfseries rounds.py*);  boogie decrypt-bool-1.bpl ...
+bam --process_mark ... -o decrypt-shadow-0.bpl
+(*\color{added}\bfseries apply.py decrypt-shadow-0.bpl*)
+boogie decrypt-shadow-0.bpl ...
+\end{lstlisting}
+
+\subsection{The decision rule}
+
+An \emph{obligation} is one of the assertions BAM adds at a source. The rule (\cmd{demand.py}) has three parts.
+\begin{enumerate}
+\item \textbf{Footprints.} For every procedure, the memory it may write, as regions \cmd{(map, root, offset range)} rooted at its parameters, plus the footprints of its callees mapped through the call arguments. An address that cannot be rooted makes the whole map unknown for that procedure.
+\item \textbf{Demand.} Starting from every obligation, a backward dependence analysis collects the values and memory cells the obligation reads, through assignments, loads, calls and branch conditions. The part of the demand that reaches the procedure entry (parameters and cells) becomes a demand on the arguments at every call site.
+\item \textbf{Decision.} The entry procedure and SMACK's memory-model procedures are inlined. A callee is added to the inlined set when its footprint overlaps a cell that is still demanded after the call, because a contract would forget what it wrote. Under the default return policy a callee whose return value is demanded is also inlined. With \cmd{--ret-policy ensures} it stays a contract and gets a postcondition that the return value is public, which the round loop removes if Boogie cannot prove it. Inlining one procedure can create new demand, so the rule is repeated until nothing changes. Every other procedure becomes a contract.
+\end{enumerate}
+
+Figure~\ref{fig:rule} shows the rule on a small call graph. The entry \cmd{decrypt} has an obligation on a branch over buffer \cmd{x}. Procedure \cmd{f} fills \cmd{x}. If \cmd{f} were a contract, Boogie would forget what it wrote into \cmd{x} and the obligation would fail without a real reason, so \cmd{f} stays inlined. Procedure \cmd{g} writes only \cmd{y}, which no obligation reads, so \cmd{g} becomes a contract and is verified once on its own.
+
+\begin{figure}[t]
+\centering\small
+\begin{tabular}{@{}l@{\hspace{1.5em}}l@{}}
+\begin{minipage}[t]{0.46\linewidth}
+\begin{lstlisting}
+void decrypt(...) {
+  f(x);          // writes x
+  g(y);          // writes y
+  if (x[i]) ...  // x[i] must be public
+}
+\end{lstlisting}
+\end{minipage}
+&
+\begin{minipage}[t]{0.48\linewidth}
+\vspace{0.3em}
+\begin{tabular}{@{}lll@{}}\toprule
+callee & writes a demanded cell? & decision\\\midrule
+\cmd{f} & yes, \cmd{x} & inlined into \cmd{decrypt}\\
+\cmd{g} & no, only \cmd{y} & contract, verified once\\\bottomrule
+\end{tabular}
+\end{minipage}
+\end{tabular}
+\caption{The decision rule on a small example.}
+\label{fig:rule}
+\end{figure}
+
+\subsection{Contracts}
+
+A procedure that is not inlined keeps its body and its obligations, and gets a contract (\cmd{contracts.py}). In simplified form:
+\begin{lstlisting}
+procedure g(p0, p1)
+  modifies M3;                  // memory g may change, forgotten at each call
+  requires p0 is public;        // needed by g's obligations, checked at each call
+  requires M3[p1 + 8] is public;
+  ensures  M3 outside p1[0..n] is unchanged;  // assumed after each call
+implementation g(p0, p1) { body with its own obligations }
+\end{lstlisting}
+In step~2 ``public'' means a taint bit of 0, and in step~3 equality of the two copies. The \emph{modifies} clause is the set Boogie infers. The \emph{requires} clauses name the parameters and memory cells at a fixed offset from a parameter that the procedure's own obligations depend on. A call to a contract procedure then demands, in the caller, what its requires clauses name, so the facts that prove them are kept up to the entry, where the public inputs are known. The \emph{ensures} clauses state that memory outside the written regions keeps its old value, and, under \cmd{--ret-policy ensures}, that the return value is public. All added clauses are candidates. If Boogie cannot prove one, \cmd{rounds.py} drops it and Boogie runs again, in the same way CT-Prover drops its own loop invariant candidates.
+
+\paragraph{Soundness.} A contract over-approximates its body. At a call Boogie havocs the modifies set and assumes only postconditions that are proved on the implementation. Every requires clause is asserted at every call site with the caller's full context, which is where the inlined copy would have been checked, and the body is checked once under the requires. The dependence analysis only chooses which procedures are inlined. It never removes an obligation and never removes code, so a wrong footprint or a wrong dependence costs at most an extra alarm. What is lost is precision: an obligation inside a contract is checked with the requires clauses as its only context. Section~\ref{sec:precision} shows where this matters. To check that the contracts do not make obligations unreachable, I replaced every obligation \cmd{assert (\$nondet ==> e)} in the last P5\_1 program of each step by \cmd{assert (\$nondet ==> false)}. All 501 (step~2) and all 53 (step~3) fail, so every obligation is reachable under the contracts.
+
+\paragraph{Context budget.} The option \cmd{--context-budget N} additionally inlines the procedures with the most obligations together with their whole call path from the entry, in decreasing order of obligation count, as long as the estimated number of inlined bodies stays at most \cmd{N}. It is a size limit, not an analysis, and it is off by default. Section~\ref{sec:precision} uses it with $N=100$.
+
+\section{Two Further Changes to the Pipeline}
+
+\subsection{A soundness bug in step 2}
+\label{sec:select}
+
+While building a libgcrypt benchmark (Section~\ref{sec:eval}) I found that the step-2 product was unsound for LLVM's \cmd{select} instruction, the IR form of \cmd{x = c ? a : b}. BAM copied the expression into the taint domain by renaming variables, which gave the taint of \cmd{x} as \cmd{(if c then a.dup else b.dup)} and turned literals into 0. The taint of the condition \cmd{c} was lost, so a value chosen by a secret condition was marked public. The fix (24 lines in BAM's \cmd{shadowing.rb}) adds the condition's taint:
+\begin{lstlisting}
+$i15.dup := $or.i1($i14.dup, (if c then a.dup else b.dup));
+\end{lstlisting}
+In the libgcrypt 1.6.3 scalar multiplication, \cmd{mpi\_test\_bit} returns its result through a \cmd{select}, and the secure path then branches on that bit at \cmd{gcry\_ec.c:113}. This is a real leak that libgcrypt 1.8.2 removed with a masked swap. The stock tool did not report it. With the fix it is reported. A scan of all 108 benchmark programs in the artifact found 85 \cmd{select} instructions in 28 programs, only two of them on a tainted condition, and no published result changes.
+
+\subsection{Public-memory loop invariants}
+\label{sec:pubmem}
+
+Boogie checks a loop by forgetting everything the loop writes and keeping only the loop invariants. SMACK places a whole struct, such as libgcrypt's MPI header with its public fields and secret limbs, in one memory map. A loop that writes one field therefore makes the public fields unknown as well, and every later source that reads them fails. CT-Prover's candidate invariants only relate loop-condition variables. \cmd{public\_mem\_inv.py} adds candidates at each loop head stating that every public input cell still has its public value (step~2) or the same value in both copies (step~3). Candidates Boogie cannot prove are dropped like all others. On the libgcrypt benchmark this removes 11 of the 13 false alarms of the stock tool. The candidates are on by default in the final version.
+
+\section{Example: Mbed TLS RSA Decryption (P5\_1)}
+\label{sec:example}
+
+\begin{figure}[t]
+\centering
+\begin{minipage}[t]{0.5\linewidth}
+\begin{lstlisting}
+ei = (E->p[nblimbs] >> bufsize) & 1;
+if (ei == 0 && state == 1)  // bignum.c:1793
+{
+    mpi_select(&WW, W, ...);
+    mpi_montmul(&W[x_index], &WW, ...);
+    continue;
+}
+\end{lstlisting}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.46\linewidth}
+\small\vspace{0.4em}
+\begin{tabular}{@{}lrr@{}}\toprule
+& Stock & Selective \\\midrule
+Inlined procedures & all 79 & 6 \\
+Contracts & 0 & 73 \\
+Inlined bodies & 19{,}258 & 193 \\
+Steps 2 and 3 & no result in 6\,h & 199\,s, 210\,MB \\
+Alarm locations & -- & 42, incl.\ 1793 \\\bottomrule
+\end{tabular}
+\end{minipage}
+\caption{The leak in \cmd{mbedtls\_mpi\_exp\_mod} (left) and the run on P5\_1 (right).}
+\label{fig:p51}
+\end{figure}
+
+Figure~\ref{fig:p51} shows the sliding-window exponentiation of Mbed TLS. \cmd{E} is the secret exponent and \cmd{ei} one of its bits, so the branch at \cmd{bignum.c:1793} depends on the secret. This is the pattern of the Brumley and Boneh attack. In Assignment~2 I confirmed the leak with a native replay: two keys that differ in one secret bit take this branch 128 and 123 times.
+
+The stock tool inlines all 79 procedures and Boogie does not return. Selective inlining keeps 6 procedures inlined (the entry and SMACK's memory model) and turns 73 into contracts. \cmd{mbedtls\_mpi\_exp\_mod} holds 154 of the 501 step-2 obligations. Its obligations depend only on its parameters, so its contract requires its four parameters to be public, and its obligations, including line 1793, are checked once inside it. Steps 2 and 3 finish in 199\,s of wall time (188\,s in Boogie) and 210\,MB. The last step-2 report contains \cmd{decrypt-bool-4.bpl(16937,3): Error: This assertion might not hold}, and the preceding source location of line 16937 is \cmd{bignum.c:1793}. In total 46 failing assertions map to 42 distinct source locations, and step~3 reports the same 42. This is the first time step~3 has run on this program.
+
+Two details of this run are needed for reproduction. In our environment Phasar reports no tainted value on P5\_1 (the paper reports 48), so a run from C has only trivial obligations. The run therefore starts from the authors' SMACK output \cmd{decrypt.bpl}, which carries their taint, and builds both products with the same BAM commands the driver runs. It also uses \cmd{--ret-policy ensures --no-local-demand}. With the second option, obligations inside contract procedures do not pull the writers of their callers into the inlined set. Without it, 2{,}309 bodies are inlined and the run reaches the time cap.
+
+\section{Evaluation}
+\label{sec:eval}
+
+\subsection{Questions and setup}
+
+\begin{itemize}
+\item \textbf{RQ1 (answers).} Are the alarms the same where the stock tool finishes, and is there an answer where it does not?
+\item \textbf{RQ2 (cost).} What are the time and memory against the stock tool?
+\item \textbf{RQ3 (size).} How does the gain change with program size?
+\item \textbf{RQ4 (precision).} Which part of the contract matters, and where is precision lost?
+\end{itemize}
+
+\textbf{Programs.} (a) The 15 programs of Table~3, from Tongsuo, Mbed TLS and BearSSL. I used them during development, so they are not an independent test. (b) 10 further programs of the CT-Prover dataset that need step~2 or that the paper lists with longer times, from OpenSSL, libsodium, Tongsuo and Mbed TLS. They were not used for tuning. (c) A new libgcrypt benchmark with three programs reduced from the Edwards scalar multiplication of libgcrypt 1.6.3 (balanced branch, leaks) and 1.8.2 (masked swap). I left out 75 programs that step~1 proves alone, because selective inlining never runs on them.
+
+\textbf{Configurations.} \emph{Stock} is the authors' driver with my A1 fixes, the select fix and the public-memory candidates. \emph{Selective} adds \cmd{--selinline} with the default return policy, and \cmd{--ret-policy ensures} for the large BearSSL programs and P5\_1. The ablations remove one contract part at a time.
+
+\textbf{Expected answers.} The stock alarm set where the stock tool finishes, the native replay for \cmd{bignum.c:1793}, and code reading for the libgcrypt programs.
+
+\textbf{Environment and protocol.} A shared 190-core Linux server, Boogie 2.9.6, Z3 4.8.12, SMACK 2.8.0, one run per configuration and a 6\,h cap per run as in the paper. Boogie is deterministic for a given input, but times are noisy because the machine was shared and runs were executed in parallel. An alarm location is a distinct C \cmd{file:line} with a failing obligation in the last round of a step.
+
+\subsection{RQ1 and RQ2: the Table 3 programs}
+
+\begin{table}[t]\centering\small
+\begin{tabular}{@{}llrrrrl@{}}\toprule
+& & \multicolumn{2}{c}{Stock} & \multicolumn{2}{c}{Selective} & \\\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Program & Function & wall s & MB & wall s & MB & Alarms vs stock \\\midrule
+P4\_3 & Tongsuo AES decrypt & 67 & 164 & 40 & 161 & same (49) \\
+P4\_4 & Tongsuo AES encrypt & 63 & 159 & 39 & 154 & same (49) \\
+P5\_11 & Mbed TLS DES CBC & 38 & -- & 85 & -- & same (3) \\
+P6\_1 & BearSSL AES small decrypt & 24 & 120 & 29 & 119 & same (1) \\
+P6\_2 & BearSSL AES small encrypt & 20 & 112 & 23 & 111 & same (1) \\
+P6\_13 & BearSSL AES big key schedule & 20 & 119 & 21 & 119 & same (4) \\
+P6\_14 & BearSSL AES big CBC decrypt & 30 & 130 & 30 & 129 & same (34) \\
+P6\_15 & BearSSL AES big CBC encrypt & 32 & 131 & 30 & 129 & same (34) \\
+P6\_17 & BearSSL DES table decrypt & 34 & 129 & 39 & 130 & same (8) \\
+P6\_18 & BearSSL DES table encrypt & 24 & 128 & 36 & 131 & same (8) \\\midrule
+\hl{P6\_27} & BearSSL RSA i32 decrypt & \hl{6647} & \hl{926} & \hl{41} & \hl{122} & step 3: 1 extra \\
+\hl{P6\_5} & BearSSL RSA i15 decrypt & killed & & \hl{3316} & & step 2 same (71), step 3 = step 2 \\
+\hl{P6\_16} & BearSSL RSA i15 sign & killed & & \hl{2943} & & step 2 same (72), step 3 = step 2 \\
+\hl{P6\_19} & BearSSL RSA i31 sign & killed & & \hl{4036} & & step 2 same (70), step 3 = step 2 \\
+\hl{P5\_1} & Mbed TLS RSA decrypt & no result & & \hl{199} & \hl{210} & 42 locations, incl.\ 1793 \\\bottomrule
+\end{tabular}
+\caption{Whole-pipeline wall time and peak memory on the 15 Table~3 programs. ``Killed'' means stopped at the 6\,h cap in step~3. Numbers in parentheses are alarm locations. P5\_11 and the runs of P6\_5, P6\_16 and P6\_19 come from an earlier build of the same branch without the public-memory candidates (memory not recorded); all other rows come from one campaign with the final build.}
+\label{tab:table3}
+\end{table}
+
+Table~\ref{tab:table3} gives the results. \textbf{All 15 programs finish.} On the 10 small AES and DES programs both versions take between 20 and 85\,s and the alarm sets are identical. Selective inlining is sometimes a few seconds slower, most clearly on P5\_11 (85 against 38\,s), because dropping an unproved contract clause costs an extra Boogie run.
+
+On P6\_27 the stock tool needed 6647\,s and 926\,MB in this campaign, against 41\,s and 122\,MB with selective inlining. Part of this gap comes from the public-memory candidates, which make the stock step~3 slower: in an earlier run without them the stock pipeline took 528\,s. Selective inlining reports one extra step-3 location, \cmd{i32\_reduce.c:50}. P6\_5, P6\_16 and P6\_19 finish in 49 to 67 minutes, where the stock tool is killed after 6\,h. Their step-2 alarms are exactly the stock step-2 alarms (71, 72 and 70 locations). Step~3 finishes, but it reports the same set as step~2, so on these programs the gain is an answer from step~3, not a smaller alarm set. P5\_1 is discussed in Section~\ref{sec:example}.
+
+\subsection{RQ3: cost and program size}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{fig/cost.pdf}
+\caption{Boogie time of steps 2 and 3 against the number of inlined bodies under full inlining (both axes log scale). Each vertical line is one program, gray is the stock tool and blue selective inlining. One run each on a shared machine.}
+\label{fig:cost}
+\end{figure}
+
+Figure~\ref{fig:cost} plots Boogie time against the size of the fully inlined program. Below about 40 inlined bodies the two versions are close, and selective inlining is often a few seconds slower. On larger programs the reduction is large: P6\_27 goes from 495 to 56 inlined bodies and from 6625 to 20\,s of Boogie time, and P5\_1 from 19{,}258 to 193 bodies and from no result to 188\,s. Tongsuo's curve25519 key derivation is a mixed case. Boogie time rises from 39 to 65\,s, while peak memory falls from 4116 to 546\,MB. Each point is a different program, so the figure is not a controlled scaling experiment. It shows that the benefit grows with the size of the inlined program, but size is not the only factor.
+
+On five further programs I have selective results but no stock run from the same campaign, because the stock runs were stopped when the shared server was overloaded (Table~\ref{tab:other}). For Mbed TLS AES CBC and the libsodium AEAD program the paper's times are lower than mine, so selective inlining may be slower there. Without a stock run on the same machine I cannot say more.
+
+\begin{table}[t]\centering\small
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Program & Bodies (full / sel.) & Wall, Boogie (s) & Alarms & Paper total (s) \\\midrule
+libsodium HMAC-SHA256 & 465 / 41 & 131, 28 & 7 & 949 \\
+libsodium SHA-256 & n/a / 30 & 128, 26 & 7 & 193 \\
+libsodium SHA-512 & 128 / 30 & 171, 32 & 7 & 379 \\
+Mbed TLS AES CBC & 187 / 27 & 429, 375 & 38 & 73 \\
+libsodium AEAD ChaCha20-Poly1305 & 157 / 44 & 344, 306 & 8 & 18 \\\bottomrule
+\end{tabular}
+\caption{New programs without a stock run on the same machine (\cmd{--ret-policy ensures}). Paper times are from the authors' machine and are not comparable.}
+\label{tab:other}
+\end{table}
+
+\subsection{RQ4: where precision comes from and where it is lost}
+\label{sec:precision}
+
+\textbf{Ablation.} Removing one part of the contract at a time shows which part carries the calling context. Without the requires clauses on parameters, P5\_1 has 47 failing locations inside the contracts instead of 38, and P6\_27 gets 5 extra locations instead of 1. Without the requires clauses on memory cells, three Table~3 programs (P4\_3, P4\_4, P6\_17) get one extra location each. Removing the frame postconditions changes no verdict. The requires clauses are therefore the part that matters: they bring the facts of the caller into the procedure that is checked on its own.
+
+\textbf{New programs.} Table~\ref{tab:new} gives the results on programs not used for tuning. On five of the seven programs with a stock result, the default setting reports extra alarms. For OpenSSL's \cmd{tls1\_cbc\_remove\_padding} and libsodium's ChaCha20 the stock tool proves the program constant-time, so these extra alarms are false alarms. The cause is memory behind a second pointer. In \cmd{tls1\_cbc}, an obligation reads \cmd{s->s3->flags}. The field is public, but it is reached through the pointer \cmd{s->s3}, and a requires clause can only name memory at a fixed offset from a parameter. Inside the contract the fact is unknown and the obligation fails. The extra alarms are the same under both return policies and with or without the public-memory candidates. With \cmd{--context-budget 100}, which inlines the call path of the procedures with the most obligations, all five programs give exactly the stock alarm set in 13 to 24\,s. On these small programs this inlines most of the program again, so it recovers precision by giving up part of the reduction and does not solve the pointer-chain problem.
+
+\begin{table}[t]\centering\small
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Program & Stock alarms & Default & Budget 100 & Stock / default / budget wall (s) \\\midrule
+OpenSSL \cmd{tls1\_cbc} remove padding & 0 (proved) & +3 & same & 16 / 19 / 13 \\
+libsodium ChaCha20 & 0 (proved) & +8 & same & 33 / 43 / 23 \\
+libsodium Poly1305 & 2 & +11 & same & 24 / 30 / 24 \\
+libgcrypt EC 1.6.3 (EC\_163) & 4 & +7 & same & 20 / 24 / 22 \\
+libgcrypt EC 1.8.2 (EC\_182) & 3 & +7 & same & 39 / 24 / 23 \\
+Tongsuo curve25519 key derivation & 0 (proved) & same & -- & 141 / 168 / -- \\
+Mbed TLS \cmd{ct\_memcpy\_offset} & 0 (proved) & same & -- & 13 / 13 / -- \\\bottomrule
+\end{tabular}
+\caption{Programs not used for tuning that have a stock result. ``+n'' is the number of extra alarm locations; no location of the stock set is missing in any run.}
+\label{tab:new}
+\end{table}
+
+\subsection{The libgcrypt benchmark}
+
+The three libgcrypt programs test whether the tool separates a leaking from a fixed implementation. With the stock pipeline all three end with the same 13 failing sites, and the real 1.6.3 branch at \cmd{gcry\_ec.c:113} is not among them, so the tool cannot tell the programs apart. With the select fix the 1.6.3 branch is reported. With the public-memory candidates in addition, EC\_163 is left with 4 sites including the real leak, and EC\_182 with 3. The three remaining sites in EC\_182 come from the harness (a clamping assumption that binds only the first copy) and from SMACK's uninterpreted bit operations, which make an unreachable path look reachable. An \cmd{assert false} placed at the end of the entry and inside a loop body fails in every final program, so the new invariants do not make the programs vacuous.
+
+\section{Discussion}
+\label{sec:discussion}
+
+\textbf{Why the method helps.} The cost of Boogie's check grows with the size of the inlined program, and copies multiply with the depth of call chains. Most procedures of cryptographic code compute values that no obligation inspects at the call site, or they write buffers that the caller does not read before the next source. Such a procedure can be verified once, and its callers only need its modifies set and a few requires clauses. The RSA programs have deep chains of bignum helpers, which is where the reduction is largest.
+
+\textbf{Trade-offs.} (1) \emph{Precision for size.} An obligation inside a contract is checked under the requires clauses only. When its context lives in memory that a clause cannot name, it fails (Section~\ref{sec:precision}). The method never misses a leak that the stock tool reports, and on all runs no stock alarm location was missing. (2) \emph{Small programs.} When the whole program is small, the analysis and the extra Boogie runs that remove unprovable clauses can cost more than they save. (3) \emph{Settings.} The large BearSSL programs need \cmd{--ret-policy ensures}, and P5\_1 also needs \cmd{--no-local-demand}. A single default that suits every program has not been found.
+
+\textbf{Generality.} The rule only uses the assertions BAM inserts and the Boogie program, so it applies to any product program checked by inlining, including other relational properties encoded by self-composition. Its cost is one pass over the program per Boogie call (seconds on all programs here). The precision of the contracts depends on how well the footprint and the requires clauses describe memory, which is the main point to extend.
+
+\section{Related Work}
+
+The CT-Prover paper groups side-channel defences into three classes, and I use the same classes.
+
+\textbf{Concrete execution.} Tools such as DATA~\cite{data}, ct-fuzz~\cite{ctfuzz}, CacheQL, CANAL, Abacus, ENCIDER and CaType run the program, by fuzzing, trace comparison or symbolic execution on traces, and look for differences in the observations. They find leaks, but they cannot show that a program has none, because they only see the runs they tried.
+
+\textbf{Program analysis.} Abstract interpretation (CacheAudit~\cite{cacheaudit}, CacheS~\cite{caches}), taint analysis, security type systems and quantitative analyses based on model counting~\cite{bultan} reason about all runs. They are often sound but over-approximate, so they report false alarms.
+
+\textbf{Verification.} ct-verif~\cite{ctverif} reduces constant-time security to a safety property of a product program built by self-composition~\cite{selfcomp} and checks it with Boogie. Binsec/Rel~\cite{binsecrel} uses relational symbolic execution on binaries. These approaches are precise but costly on large programs. CT-Prover~\cite{ctprover} belongs to this class and uses taint analysis from the second class to reduce the expensive check. This project also belongs to the third class. It keeps CT-Prover's products and changes only how they are checked. Deciding what to inline is also studied in general program verification, for example by stratified inlining in Corral~\cite{corral}, which inlines on demand during the search for a counterexample. My rule decides before the check, from the dependences of the constant-time obligations, and uses contracts for the procedures it does not inline.
+
+\section{Limitations and Future Work}
+
+\begin{itemize}
+\item \textbf{Memory behind pointers.} Requires clauses name memory at a fixed offset from a parameter, so context behind a second pointer is lost. This causes the false alarms on five of seven new programs. The context budget restores the stock results but is a size limit. The next step is to let requires clauses follow pointer chains such as \cmd{s->s3->flags}, which the dependence analysis already records.
+\item \textbf{Settings differ by program.} The large RSA programs need extra options (Section~\ref{sec:discussion}).
+\item \textbf{Step 3 clears nothing new.} On P6\_5, P6\_16 and P6\_19 step~3 now finishes but reports the step-2 set. The candidate invariants dropped in step~2 are dropped again in step~3.
+\item \textbf{Evidence.} One run per configuration on a shared machine, some rows from an earlier build of the branch, no stock run for five new programs, and the 15 Table~3 programs were used during development.
+\item \textbf{P5\_1 input.} The P5\_1 result starts from the authors' SMACK file, because Phasar finds no taint on P5\_1 in our environment. I also found that the driver reads Phasar's taint count with \cmd{lines[6][:-1]}, and since the report has no final newline a count of 0 is read as an empty string, so steps 2 and 3 always run. This only costs time.
+\item \textbf{Proving that an alarm is real.} CT-Prover can only report ``proved'' or ``not proved''. Work on a separate branch generates a proof that a remaining alarm is a leak, as two secrets with different observations. For \cmd{bignum.c:1793} it already proves, with a loop invariant in 24\,s, that the branch count differs for every blinding value.
+\end{itemize}
+
+\section{Conclusion}
+
+Inlining every procedure is why four RSA programs of the CT-Prover evaluation time out. Selective inlining keeps inlined only the procedures whose effects the constant-time obligations need and verifies the others once against contracts. With it all 15 Table~3 programs finish, and on the 11 programs where the stock tool finishes the alarms are the same except for one location. Large programs become much cheaper, and small ones cost a few seconds more. The main open problem is context behind pointers. The project also fixed a soundness bug in step~2, which makes a missed libgcrypt leak visible again.
+
+\section*{Artifact and Reproduction}
+
+The code, the evaluation scripts and this report are on branch \cmd{final-project} of \url{https://github.com/armanchhetri/CT_Prover}; \pathref{final-project/README.md} is the entry point. The tool itself is commit \cmd{3f2f2988}. New files are \pathref{script/selective_inline/} (\cmd{demand.py} 1063 lines, \cmd{contracts.py} 208, \cmd{apply.py} 304, \cmd{rounds.py} 145, \cmd{bpl.py} 395, \cmd{footprints.py} 63) and \pathref{script/vfct_analysis/public_mem_inv.py} (166). The driver changes, the select fix and the BAM step-3 patch add 133 lines to existing files. \pathref{script/selective_inline/README.md} explains the options, and \pathref{script/selective_inline/tests/} holds small Boogie programs for the precision cases. A single program runs with
+\begin{lstlisting}
+cd bech/BearSSL/RSA_i32     # any benchmark folder; CT_ROOT = repository root
+python3 $CT_ROOT/script/vfct_analysis/vfct_find_bug.py --selinline
+export CT_SI_OPTS="--context-budget 100"   # optional, options for apply.py
+\end{lstlisting}
+The evaluation scripts (\cmd{run\_one.sh}, \cmd{run\_p51.sh}, \cmd{summarize.py}) and the summary \cmd{RESULTS.md} are in \pathref{final-project/results/}. The raw run folders (2.8\,GB of Boogie programs and reports) are not included. \cmd{bech/libgcrypt/README.md} documents the libgcrypt benchmark and its results. The code was written with Claude Code under my direction. All design decisions, experiments and claims in this report were checked by me against the raw Boogie outputs.
+
+\begin{thebibliography}{99}\small
+\setlength{\itemsep}{0pt}
+\bibitem{ctprover} L.~Cai, F.~Song, T.~Chen. Towards Efficient Verification of Constant-Time Cryptographic Implementations. \emph{Proc.\ ACM Softw.\ Eng.} 1(FSE), Article 46, 2024.
+\bibitem{brumley03} D.~Brumley, D.~Boneh. Remote Timing Attacks Are Practical. \emph{USENIX Security}, 2003.
+\bibitem{lucky13} N.~J.~AlFardan, K.~G.~Paterson. Lucky Thirteen: Breaking the TLS and DTLS Record Protocols. \emph{IEEE S\&P}, 2013.
+\bibitem{luckymicro} M.~R.~Albrecht, K.~G.~Paterson. Lucky Microseconds: A Timing Attack on Amazon's s2n Implementation of TLS. \emph{EUROCRYPT}, 2016.
+\bibitem{boogie} M.~Barnett, B.-Y.~E.~Chang, R.~DeLine, B.~Jacobs, K.~R.~M.~Leino. Boogie: A Modular Reusable Verifier for Object-Oriented Programs. \emph{FMCO}, 2005.
+\bibitem{houdini} C.~Flanagan, K.~R.~M.~Leino. Houdini, an Annotation Assistant for ESC/Java. \emph{FME}, 2001.
+\bibitem{ctverif} J.~B.~Almeida, M.~Barbosa, G.~Barthe, F.~Dupressoir, M.~Emmi. Verifying Constant-Time Implementations. \emph{USENIX Security}, 2016.
+\bibitem{selfcomp} G.~Barthe, P.~R.~D'Argenio, T.~Rezk. Secure Information Flow by Self-Composition. \emph{CSFW}, 2004.
+\bibitem{binsecrel} L.-A.~Daniel, S.~Bardin, T.~Rezk. Binsec/Rel: Efficient Relational Symbolic Execution for Constant-Time at Binary-Level. \emph{IEEE S\&P}, 2020.
+\bibitem{data} S.~Weiser, A.~Zankl, R.~Spreitzer, K.~Miller, S.~Mangard, G.~Sigl. DATA -- Differential Address Trace Analysis. \emph{USENIX Security}, 2018.
+\bibitem{ctfuzz} S.~He, M.~Emmi, G.~Ciocarlie. ct-fuzz: Fuzzing for Timing Leaks. \emph{ICST}, 2020.
+\bibitem{cacheaudit} G.~Doychev, D.~Feld, B.~K\"opf, L.~Mauborgne, J.~Reineke. CacheAudit: A Tool for the Static Analysis of Cache Side Channels. \emph{USENIX Security}, 2013.
+\bibitem{caches} S.~Wang, Y.~Bao, X.~Liu, P.~Wang, D.~Zhang, D.~Wu. Identifying Cache-Based Side Channels through Secret-Augmented Abstract Interpretation. \emph{USENIX Security}, 2019.
+\bibitem{bultan} T.~Bultan. Quantifying Information Leakage Using Model Counting Constraint Solvers. \emph{VSTTE}, 2019.
+\bibitem{corral} A.~Lal, S.~Qadeer, S.~K.~Lahiri. A Solver for Reachability Modulo Theories. \emph{CAV}, 2012.
+\end{thebibliography}
+
+\end{document}

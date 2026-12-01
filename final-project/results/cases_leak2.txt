@@ -1,0 +1,5 @@
+Auth.crypto_auth_hmacsha256 libsodium/Auth crypto_auth_hmacsha256 18 Still Have Leak!
+Poly1305.crypto_onetimeauth_poly1305_donna libsodium/Poly1305 crypto_onetimeauth_poly1305_donna 20 Still Have Leak!
+Sha256.crypto_hash_sha256 libsodium/Sha256 crypto_hash_sha256 18 Still Have Leak!
+Sha512.crypto_hash_sha512 libsodium/Sha512 crypto_hash_sha512 22 Still Have Leak!
+AES.crypt_cbc Mbed-tls/AES crypt_cbc 171 Still Have Leak!

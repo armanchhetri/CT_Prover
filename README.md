@@ -1,3 +1,8 @@
+> **Branch `final-project`.** This fork adds *selective inlining* to CT-Prover so that the four RSA programs
+> of the paper's Table 3 that time out now finish, plus a soundness fix in step 2 and public-memory loop invariants.
+> Start at [`final-project/README.md`](final-project/README.md); the report is
+> [`final-project/report/report.pdf`](final-project/report/report.pdf). The original README follows.
+
 # CT-Prover
 
 This repository provides the tool for the paper "Towards Efficient Verification of Constant-Time Cryptographic Implementations".
