@@ -110,6 +110,21 @@ The other scripts:
 - `summarize.py` rebuilds `results.csv` and `results.json` from the run folders.
 
 The raw run folders (2.8 GB) are not in the repository.
+`results/run-outputs.tar.xz` (7.6 MB) holds the part needed to check every
+alarm claim. For each of the 205 runs it has the Boogie reports of every round
+(`<entry>-bool*.txt`, `<entry>-shadow*.txt`), the Boogie program of the last
+round of each step, `run.log`, the step-1 taint output and the `-si.log`
+decision files. The other Boogie programs and the LLVM files are left out.
+To list the alarms from these files and rebuild the tables:
+
+```bash
+cd final-project/results
+tar -xJf run-outputs.tar.xz       # creates stock/ si/ sie/ sib/ sienp/ sinp/
+python3 summarize.py              # rebuilds results.json and results.csv
+python3 ../../script/selective_inline/results/scripts/alarms.py sie/P6_27/BearSSL/RSA_i32
+```
+
+The rebuilt `results.json` is identical to the committed one.
 
 Each run has a 6 h cap. Stock runs of P5_1, P6_5, P6_16 and P6_19 hit that cap,
 and stock P5_1 can use several hundred GB of memory. Times in the report come
